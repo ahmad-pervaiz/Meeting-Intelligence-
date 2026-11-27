@@ -1,12 +1,12 @@
-import os
-import wave
-import struct
 import math
+import os
+import struct
+import wave
+
+import httpx
 import pytest
-from fastapi.testclient import TestClient
 
 from backend.app.main import app
-from backend.app.core.config import settings
 from backend.app.services.audio_processor import AudioProcessor
 from backend.app.services.diarization import DiarizationService
 from backend.app.services.vector_store import VectorStoreService
@@ -14,7 +14,6 @@ from backend.app.services.llm_synthesis import LLMSynthesisService
 from backend.app.services.pdf_generator import PDFGeneratorService
 from backend.app.services.email_dispatcher import EmailDispatcherService
 
-client = TestClient(app)
 
 def create_synthetic_wav(filename: str, duration_sec: float = 3.0, sample_rate: int = 16000):
     """
@@ -34,8 +33,12 @@ def create_synthetic_wav(filename: str, duration_sec: float = 3.0, sample_rate: 
             wf.writeframes(data)
     return filename
 
-def test_health_endpoint():
-    response = client.get("/health")
+
+@pytest.mark.asyncio
+async def test_health_endpoint():
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        response = await client.get("/health")
     assert response.status_code == 200
     data = response.json()
     assert data["status"] == "healthy"
@@ -157,8 +160,8 @@ def test_vector_indexing_and_rag(tmp_path):
     num_chunks = VectorStoreService.index_transcript(meeting_id, segments)
     assert num_chunks > 0
 
-    qa_resp = client.post(f"/api/meetings/{meeting_id}/ask", json={"question": "When is the release date?"})
-    # Since meeting isn't in DB yet for the route, we directly test RAG service:
+    # The meeting is not persisted in the relational database, so exercise the
+    # indexed RAG service directly instead of making an unused API request.
     from backend.app.services.rag_qa import RAGQAService
     answer_res = RAGQAService.answer_question(meeting_id, "When is the release date?")
     assert answer_res.answer

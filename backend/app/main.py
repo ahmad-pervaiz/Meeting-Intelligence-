@@ -40,7 +40,7 @@ app.include_router(health.router)
 app.include_router(meetings.router)
 
 @app.get("/")
-def root():
+async def root():
     return {
         "service": "Bilingual Meeting Intelligence & Automated Follow-Up System",
         "docs_url": "/docs",
