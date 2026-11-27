@@ -1,0 +1,4 @@
+-r backend/requirements.txt
+
+# Architecture knowledge graph tooling
+graphifyy==0.9.120

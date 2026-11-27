@@ -1,5 +1,10 @@
 # 🎙️ Bilingual (Urdu & English) Meeting Intelligence & Automated Follow-Up System
 
+[![CI](https://github.com/ahmad-pervaiz/Meeting-Intelligence-/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ahmad-pervaiz/Meeting-Intelligence-/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Python 3.11](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)](backend/requirements.txt)
+[![Flutter](https://img.shields.io/badge/Flutter-stable-02569B?logo=flutter&logoColor=white)](mobile/pubspec.yaml)
+
 An end-to-end, **100% free-tier full-stack system** that records and analyzes live or pre-recorded meetings conducted in **Urdu, English, or mixed Urdu–English code-switching**, and automatically generates executive-ready, **100% Professional English Minutes of Meeting (MoM) PDFs**, interactive RAG question-answering, and tailored multi-channel follow-ups (Email & Android Share Sheet).
 
 Built for deployment on the **Google Play Store** (mobile client) and **Hugging Face Spaces / Render** (cloud AI backend).
@@ -40,6 +45,19 @@ flowchart TD
     PDF --> SHARE
     PDF --> EMAIL
 ```
+
+---
+
+## 🧭 Architecture Knowledge Graph
+
+The repository includes a Graphify-generated architecture graph for navigating dependencies, workflows, and cross-file concepts:
+
+- [Interactive graph](graphify-out/graph.html) — browser-based architecture explorer.
+- [Architecture report](graphify-out/GRAPH_REPORT.md) — communities, central nodes, and suggested investigations.
+- [GraphRAG data](graphify-out/graph.json) — machine-readable graph with **685 nodes**, **980 edges**, and **45 communities**.
+- [Knowledge-graph workflow](docs/KNOWLEDGE_GRAPH.md) — reproducible refresh process and integrity notes.
+
+Current maintained scope: **16 backend source files**, **16 mobile source files**, **9 API routes**, and **8 automated test cases**. See [Project Statistics](docs/PROJECT_STATS.md) for reproducible measurements.
 
 ---
 
@@ -88,8 +106,7 @@ flowchart TD
 │   │   └── test_pipeline.py          # Pytest verification suite (audio, STT, synthesis, PDF)
 │   ├── Dockerfile                    # CPU-optimized Hugging Face Spaces / Render image
 │   ├── requirements.txt              # Backend dependencies
-│   ├── .env.example                  # Environment configuration template
-│   └── .env                          # Local environment variables
+│   └── .env.example                  # Environment configuration template
 ├── mobile/
 │   ├── android/
 │   │   └── app/src/main/AndroidManifest.xml # Permissions (Microphone, Storage, Network)
@@ -113,7 +130,15 @@ flowchart TD
 │   ├── test/
 │   │   └── widget_test.dart          # Flutter model and widget test suite
 │   └── pubspec.yaml                  # Mobile dependencies
-└── README.md
+├── graphify-out/                      # Shareable architecture graph and report
+├── docs/                              # Knowledge-graph guide and generated project stats
+├── scripts/                           # Graph refresh and statistics tooling
+├── .github/                           # CI, Dependabot, ownership, and contribution templates
+├── CONTRIBUTING.md                    # Development and pull-request guidelines
+├── SECURITY.md                        # Private vulnerability-reporting policy
+├── CODE_OF_CONDUCT.md                 # Community participation standard
+├── LICENSE                            # MIT license
+└── README.md                          # Project overview and setup
 ```
 
 ---
@@ -235,7 +260,7 @@ Upload this `.aab` directly to Google Play Console under **Closed Testing**.
 ---
 
 ## 📄 License & Credits
-Licensed under the **MIT License**.
+Licensed under the [MIT License](LICENSE). Contributions are welcome—see [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), and the [Code of Conduct](CODE_OF_CONDUCT.md).
 - Speech-to-Text: `faster-whisper` (OpenAI Whisper + CTranslate2)
 - Diarization: `pyannote/speaker-diarization-3.1`
 - PDF Engine: `WeasyPrint`
