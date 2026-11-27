@@ -5,7 +5,7 @@ These figures are generated from tracked repository content by `scripts/project_
 | Metric | Value |
 | --- | ---: |
 | Backend source files | 16 |
-| Backend source lines | 1,800 |
+| Backend source lines | 1,803 |
 | Mobile source files | 16 |
 | Mobile source lines | 2,630 |
 | Automated test cases | 8 |
