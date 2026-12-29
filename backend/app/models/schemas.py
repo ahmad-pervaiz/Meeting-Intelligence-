@@ -1,12 +1,12 @@
 from pydantic import BaseModel, EmailStr, Field, ConfigDict
-from typing import List, Optional, Dict, Any
+from typing import List, Optional, Dict, Any, Literal
 from datetime import datetime
 
 # --- Participants ---
 class ParticipantBase(BaseModel):
-    name: str = Field(..., json_schema_extra={"example": "Ali Khan"})
+    name: str = Field(..., min_length=1, json_schema_extra={"example": "Ali Khan"})
     email: EmailStr = Field(..., json_schema_extra={"example": "ali.khan@example.com"})
-    status: str = Field(default="Attended", json_schema_extra={"example": "Attended"})  # "Attended" or "Absent"
+    status: Literal["Attended", "Absent"] = Field(default="Attended", json_schema_extra={"example": "Attended"})  # "Attended" or "Absent"
     speaker_label: Optional[str] = Field(default=None, json_schema_extra={"example": "SPEAKER_00"})
 
 class ParticipantCreate(ParticipantBase):

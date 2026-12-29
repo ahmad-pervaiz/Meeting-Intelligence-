@@ -42,6 +42,7 @@ class Settings(BaseSettings):
 
     # Storage & DB
     DATABASE_URL: str = "sqlite:///./meeting_intelligence.db"
+    MAX_UPLOAD_BYTES: int = 100 * 1024 * 1024
     STORAGE_DIR: str = "./uploads"
     PDF_STORAGE_DIR: str = "./generated_pdfs"
 

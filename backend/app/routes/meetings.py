@@ -1,18 +1,18 @@
 import os
-import json
 import logging
 import uuid
-from datetime import datetime
-from typing import List, Optional
+from typing import List
 from fastapi import APIRouter, Depends, UploadFile, File, Form, HTTPException, BackgroundTasks
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
+from pydantic import TypeAdapter, ValidationError
 
 from ..core.database import get_db
 from ..core.config import settings
 from ..models.database import Meeting, Participant, TranscriptSegment
 from ..models.schemas import (
     MeetingResponse,
+    ParticipantCreate,
     SpeakerMappingRequest,
     AskQuestionRequest,
     AskQuestionResponse,
@@ -38,11 +38,12 @@ def process_meeting_pipeline(meeting_id: str, raw_audio_path: str):
     2. Transcription (faster-whisper CPU int8)
     3. Diarization & Alignment
     4. RAG Indexing (ChromaDB)
-    5. Cross-Lingual English LLM Synthesis (Groq/Gemini/Fallback)
+    5. Cross-Lingual English LLM Synthesis (Groq/Gemini)
     6. WeasyPrint English PDF Generation
     """
     from ..core.database import SessionLocal
     db = SessionLocal()
+    meeting = None
     try:
         meeting = db.query(Meeting).filter(Meeting.id == meeting_id).first()
         if not meeting:
@@ -57,6 +58,8 @@ def process_meeting_pipeline(meeting_id: str, raw_audio_path: str):
 
         # Step 2: Speech-to-Text via faster-whisper
         raw_segments = TranscriptionService.transcribe(clean_wav_path)
+        if not raw_segments:
+            raise ValueError("No speech was detected in the uploaded recording.")
 
         # Step 3: Diarization & Alignment
         turns = DiarizationService.diarize(clean_wav_path)
@@ -103,6 +106,7 @@ def process_meeting_pipeline(meeting_id: str, raw_audio_path: str):
 
     except Exception as e:
         logger.error(f"Error in background pipeline for meeting {meeting_id}: {e}", exc_info=True)
+        db.rollback()
         if meeting:
             meeting.status = "failed"
             db.commit()
@@ -122,14 +126,36 @@ async def upload_meeting(
     Accepts multipart audio, meeting metadata, and participant JSON roster.
     Triggers background pipeline for transcription, diarization, synthesis, and PDF compilation.
     """
-    meeting_id = str(uuid.uuid4())
-    filename = file.filename or "recording.wav"
-    raw_path = os.path.join(settings.STORAGE_DIR, f"raw_{meeting_id}_{filename}")
+    title = title.strip()
+    if not title:
+        raise HTTPException(status_code=422, detail="Meeting title must not be blank")
+    try:
+        roster = TypeAdapter(List[ParticipantCreate]).validate_json(participants)
+    except ValidationError:
+        raise HTTPException(status_code=422, detail="Participants must be a JSON array of valid names, emails, and attendance statuses")
 
-    # Save audio upload
-    content = await file.read()
-    with open(raw_path, "wb") as f:
-        f.write(content)
+    meeting_id = str(uuid.uuid4())
+    # Never include a client-supplied path in the storage filename.
+    extension = os.path.splitext(file.filename or "recording.wav")[1].lower()
+    if extension not in {".wav", ".mp3", ".m4a", ".aac", ".ogg", ".flac", ".mp4"}:
+        raise HTTPException(status_code=415, detail="Unsupported audio file extension")
+    raw_path = os.path.join(settings.STORAGE_DIR, f"raw_{meeting_id}{extension}")
+    size = 0
+    try:
+        with open(raw_path, "wb") as output:
+            while chunk := await file.read(1024 * 1024):
+                size += len(chunk)
+                if size > settings.MAX_UPLOAD_BYTES:
+                    raise HTTPException(status_code=413, detail="Audio upload is too large")
+                output.write(chunk)
+        if not size:
+            raise HTTPException(status_code=422, detail="Audio file is empty")
+    except Exception:
+        if os.path.exists(raw_path):
+            os.remove(raw_path)
+        raise
+    finally:
+        await file.close()
 
     # Create meeting
     new_meeting = Meeting(
@@ -140,21 +166,10 @@ async def upload_meeting(
     )
     db.add(new_meeting)
 
-    # Parse and add participants
-    try:
-        roster = json.loads(participants)
-        for p in roster:
-            db_p = Participant(
-                id=str(uuid.uuid4()),
-                meeting_id=meeting_id,
-                name=p.get("name", "Unnamed"),
-                email=p.get("email", ""),
-                status=p.get("status", "Attended"),
-                speaker_label=p.get("speaker_label", None)
-            )
-            db.add(db_p)
-    except Exception as e:
-        logger.warning(f"Could not parse participants JSON: {e}")
+    for participant in roster:
+        db.add(Participant(
+            id=str(uuid.uuid4()), meeting_id=meeting_id, **participant.model_dump()
+        ))
 
     db.commit()
     db.refresh(new_meeting)
