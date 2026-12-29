@@ -5,10 +5,10 @@ These figures are generated from tracked repository content by `scripts/project_
 | Metric | Value |
 | --- | ---: |
 | Backend source files | 16 |
-| Backend source lines | 1,803 |
+| Backend source lines | 1,898 |
 | Mobile source files | 16 |
-| Mobile source lines | 2,630 |
-| Automated test cases | 8 |
+| Mobile source lines | 2,631 |
+| Automated test cases | 15 |
 | API route handlers | 9 |
 | Knowledge-graph nodes | 685 |
 | Knowledge-graph edges | 980 |

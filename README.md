@@ -9,6 +9,18 @@ An end-to-end, **100% free-tier full-stack system** that records and analyzes li
 
 Built for deployment on the **Google Play Store** (mobile client) and **Hugging Face Spaces / Render** (cloud AI backend).
 
+## Current readiness
+
+This is a development prototype with implemented Flutter and FastAPI workflows, not a verified production deployment.
+
+- English summary generation requires a working Groq or Gemini key. Missing or failed providers mark the processing job as failed; no placeholder meeting conclusions are generated.
+- Email delivery reports `completed`, `partial`, `failed`, or `no_recipients`. Only successful provider submissions count as sent; these do not confirm inbox receipt.
+- Uploads validate participant records and audio extensions, reject empty files, and enforce `MAX_UPLOAD_BYTES` (100 MiB by default).
+- Architecture graph files describe the earlier implementation snapshot; consult source files for these latest fixes.
+- Real Urdu/English speech accuracy, speaker identification, live cloud integrations, and physical Android recording/sharing still need end-to-end validation. The energy/VAD fallback is a heuristic, not verified speaker identification.
+- Public deployment still needs authentication and per-user access control, durable background jobs, and operational hardening. Current API routes expose the shared meeting collection without authentication.
+- Android release builds currently use debug signing. Configure a private release keystore before store submission; no Play Store publication is claimed.
+
 ---
 
 ## 🏛️ System Architecture
@@ -57,7 +69,7 @@ The repository includes a Graphify-generated architecture graph for navigating d
 - [GraphRAG data](graphify-out/graph.json) — machine-readable graph with **685 nodes**, **980 edges**, and **45 communities**.
 - [Knowledge-graph workflow](docs/KNOWLEDGE_GRAPH.md) — reproducible refresh process and integrity notes.
 
-Current maintained scope: **16 backend source files**, **16 mobile source files**, **9 API routes**, and **8 automated test cases**. See [Project Statistics](docs/PROJECT_STATS.md) for reproducible measurements.
+Current maintained scope: **16 backend source files**, **16 mobile source files**, **9 API routes**, and automated regression tests. See [Project Statistics](docs/PROJECT_STATS.md) for reproducible measurements.
 
 ---
 
@@ -173,9 +185,11 @@ cp .env.example .env
 
 ### 3. Run Backend Verification Tests
 ```bash
-PYTHONPATH=. .venv/bin/pytest tests/test_pipeline.py -v
+cd ..
+PYTHONPATH=. backend/.venv/bin/python -m pytest backend/tests/test_pipeline.py -v
+cd backend
 ```
-*All 6 pipeline tests (Audio Normalization, Diarization, LLM English Synthesis, WeasyPrint PDF, Email Dispatch, and RAG Indexing) will run and pass.*
+Tests isolate their database and artifacts in temporary storage. LLM/email providers and embedding inference are mocked; these checks do not establish live-provider accuracy or email delivery.
 
 ### 4. Start Backend Server
 ```bash
