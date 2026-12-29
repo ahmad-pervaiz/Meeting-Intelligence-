@@ -316,8 +316,9 @@ def distribute_mom(meeting_id: str, req: DistributeRequest, db: Session = Depend
         custom_message=req.custom_message
     )
 
-    meeting.status = "sent"
-    db.commit()
+    if result["status"] == "completed":
+        meeting.status = "sent"
+        db.commit()
 
     return DistributeResponse(
         status=result["status"],

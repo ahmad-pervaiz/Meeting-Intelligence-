@@ -1,6 +1,5 @@
 import os
 import smtplib
-import base64
 import logging
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
@@ -70,7 +69,7 @@ class EmailDispatcherService:
     ) -> Dict[str, Any]:
         """
         Distributes tailored English emails with attached PDF to all participants.
-        Uses Resend API if configured, otherwise falls back to Gmail SMTP or local log simulation.
+        Uses Resend API if configured, otherwise falls back to Gmail SMTP reports failure when no delivery provider succeeds.
         """
         results = []
         attended_count = 0
@@ -96,11 +95,9 @@ class EmailDispatcherService:
             if status == "Attended":
                 subject = f"Meeting Minutes & Action Items: {meeting_title}"
                 html_body = cls._build_attended_email(name, meeting_title, summary, custom_message)
-                attended_count += 1
             else:
                 subject = f"Catch-Up Briefing: {meeting_title}"
                 html_body = cls._build_absent_email(name, meeting_title, summary, custom_message)
-                absent_count += 1
 
             send_status = cls._send_email(
                 to_email=email,
@@ -109,6 +106,11 @@ class EmailDispatcherService:
                 pdf_bytes=pdf_bytes,
                 pdf_name=pdf_name
             )
+            if send_status in {"sent_resend", "sent_smtp"}:
+                if status == "Attended":
+                    attended_count += 1
+                else:
+                    absent_count += 1
             results.append({
                 "recipient": email,
                 "name": name,
@@ -116,8 +118,15 @@ class EmailDispatcherService:
                 "delivery": send_status
             })
 
+        sent_count = attended_count + absent_count
+        delivery_status = (
+            "completed" if results and sent_count == len(results)
+            else "partial" if sent_count
+            else "failed" if results
+            else "no_recipients"
+        )
         return {
-            "status": "completed",
+            "status": delivery_status,
             "recipients_count": len(results),
             "attended_sent": attended_count,
             "absent_sent": absent_count,
@@ -131,8 +140,6 @@ class EmailDispatcherService:
         
         # Filter action items for this participant if name matches
         relevant_actions = [a for a in action_items if name.lower() in a.get("owner", "").lower()]
-        if not relevant_actions:
-            relevant_actions = action_items
 
         if relevant_actions:
             items_list = "".join([
@@ -230,6 +237,4 @@ class EmailDispatcherService:
                 logger.error(f"SMTP dispatch error: {e}")
                 return f"failed_smtp: {str(e)}"
 
-        # 3. Development / Zero-Config Simulation Fallback
-        logger.info(f"[SIMULATION] Email prepared for {to_email} with subject '{subject}' and {len(pdf_bytes)} bytes PDF attached.")
-        return "simulated_success"
+        return "failed: no email provider available"
