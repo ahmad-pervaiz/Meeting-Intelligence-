@@ -78,17 +78,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Future<void> _pickAudioFile() async {
-    final result = await FilePicker.platform.pickFiles(
+    final picked = await FilePicker.pickFiles(
       type: FileType.custom,
       allowedExtensions: ['wav', 'mp3', 'm4a', 'aac', 'ogg', 'webm'],
     );
 
-    if (result != null && result.files.single.path != null) {
+    if (picked.isNotEmpty && picked.first.path != null) {
       if (!mounted) return;
       Navigator.push(
         context,
         MaterialPageRoute(
-          builder: (_) => RecordMeetingScreen(importedAudioPath: result.files.single.path),
+          builder: (_) => RecordMeetingScreen(importedAudioPath: picked.first.path),
         ),
       );
     }

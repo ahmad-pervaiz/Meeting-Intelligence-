@@ -12,12 +12,12 @@ dependencies:
   cupertino_icons: ^1.0.8
   http: ^1.2.1
   intl: ^0.19.0
-  file_picker: ^8.0.0
+  file_picker: ^13.0.0
   record: ^6.0.0
   audioplayers: ^6.0.0
   path_provider: ^2.1.2
   permission_handler: ^11.3.1
-  share_plus: ^9.0.0
+  share_plus: ^13.0.0
   open_filex: ^4.4.0
   flutter_pdfview: ^1.3.2
   google_fonts: ^6.2.1
@@ -27,13 +27,6 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
-
-dependency_overrides:
-  # 2.0.35 bumped the plugin's own compileSdk to 36, which cascades a
-  # Gradle AAR-metadata failure through every transitive consumer
-  # (file_picker, audioplayers, ...). 2.0.33 still targets 34 and keeps
-  # the current file_picker/share_plus set building cleanly.
-  flutter_plugin_android_lifecycle: 2.0.33
 
 flutter:
   uses-material-design: true
