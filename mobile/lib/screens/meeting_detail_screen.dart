@@ -145,9 +145,10 @@ class _MeetingDetailScreenState extends State<MeetingDetailScreen> with SingleTi
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(
-                'Emails dispatched! ${res["attended_sent"]} attended, ${res["absent_sent"]} absent.',
+                'Email delivery: ${res["status"]}. '
+                '${res["attended_sent"]} attended, ${res["absent_sent"]} absent sent.',
               ),
-              backgroundColor: Colors.green,
+              backgroundColor: res["status"] == "completed" ? Colors.green : Colors.orange,
             ),
           );
         }
