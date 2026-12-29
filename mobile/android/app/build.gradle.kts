@@ -6,7 +6,7 @@ plugins {
 
 android {
     namespace = "com.bilingual.meetingintel.mobile"
-    compileSdk = 36
+    compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
