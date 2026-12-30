@@ -47,7 +47,7 @@ class LLMSynthesisService:
     ) -> MeetingSummaryStructure:
         """
         Synthesizes a bilingual meeting transcript into structured English minutes.
-        Tries Groq API first, then Gemini API, fails explicitly if neither provider succeeds.
+        Tries Claude, then Groq, then Gemini. Fails explicitly if all providers reject the request.
         """
         # Format transcript lines
         roster_info = ""
@@ -64,7 +64,15 @@ class LLMSynthesisService:
 
         user_content = f"{roster_info}TRANSCRIPT:\n{transcript_text}"
 
-        # 1. Try Groq Free API
+        # 1. Try Claude (primary, highest quality for bilingual synthesis)
+        if settings.CLAUDE_API_KEY and settings.CLAUDE_API_KEY.strip():
+            try:
+                logger.info(f"Synthesizing meeting with Claude API ({settings.CLAUDE_MODEL})...")
+                return cls._synthesize_claude(user_content)
+            except Exception as e:
+                logger.error(f"Claude synthesis failed: {e}. Trying next provider...")
+
+        # 2. Try Groq Free API
         if settings.GROQ_API_KEY and settings.GROQ_API_KEY.strip():
             try:
                 logger.info(f"Synthesizing meeting with Groq API ({settings.GROQ_MODEL})...")
@@ -72,17 +80,70 @@ class LLMSynthesisService:
             except Exception as e:
                 logger.error(f"Groq synthesis failed: {e}. Trying next provider...")
 
-        # 2. Try Gemini Free API
+        # 3. Try Gemini Free API
         if settings.GEMINI_API_KEY and settings.GEMINI_API_KEY.strip():
             try:
                 logger.info(f"Synthesizing meeting with Gemini API ({settings.GEMINI_MODEL})...")
                 return cls._synthesize_gemini(user_content)
             except Exception as e:
-                logger.error(f"Gemini synthesis failed: {e}. Trying fallback...")
+                logger.error(f"Gemini synthesis failed: {e}. No fallback left.")
 
         raise RuntimeError(
-            "English meeting synthesis is unavailable. Configure a working Groq or Gemini API key."
+            "English meeting synthesis is unavailable. Configure a working Claude, Groq, or Gemini API key."
         )
+
+    @classmethod
+    def _synthesize_claude(cls, user_content: str) -> MeetingSummaryStructure:
+        import anthropic
+        client = anthropic.Anthropic(api_key=settings.CLAUDE_API_KEY)
+        # Tool use pins the response to the Pydantic schema - no prose, no fences.
+        tool = {
+            "name": "record_meeting_summary",
+            "description": "Store the professional English meeting minutes.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "executive_summary": {"type": "string"},
+                    "topics_discussed": {"type": "array", "items": {"type": "string"}},
+                    "decisions": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "decision": {"type": "string"},
+                                "timestamp": {"type": "string"},
+                            },
+                            "required": ["decision", "timestamp"],
+                        },
+                    },
+                    "action_items": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "task": {"type": "string"},
+                                "owner": {"type": "string"},
+                                "deadline": {"type": "string"},
+                                "timestamp": {"type": "string"},
+                            },
+                            "required": ["task", "owner", "deadline", "timestamp"],
+                        },
+                    },
+                    "open_questions": {"type": "array", "items": {"type": "string"}},
+                },
+                "required": ["executive_summary", "topics_discussed", "decisions", "action_items", "open_questions"],
+            },
+        }
+        response = client.messages.create(
+            model=settings.CLAUDE_MODEL,
+            max_tokens=3000,
+            system=SYSTEM_PROMPT,
+            tools=[tool],
+            tool_choice={"type": "tool", "name": "record_meeting_summary"},
+            messages=[{"role": "user", "content": user_content}],
+        )
+        tool_use = next(block for block in response.content if block.type == "tool_use")
+        return MeetingSummaryStructure.model_validate(tool_use.input)
 
     @classmethod
     def _synthesize_groq(cls, user_content: str) -> MeetingSummaryStructure:
