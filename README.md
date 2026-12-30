@@ -82,7 +82,7 @@ Current maintained scope: **16 backend source files**, **16 mobile source files*
 | **Speech-to-Text** | **`faster-whisper` (`large-v3-turbo`)** | CPU quantized (`compute_type="int8"`, `cpu_threads=4`), keeping RAM usage under **1.6GB** on 16GB RAM machines. Caches automatically in `~/.cache/huggingface`. |
 | **Speaker Diarization** | **`pyannote.audio` & VAD Fallback** | Millisecond speaker alignment with an automatic acoustic energy/VAD clustering fallback if `HF_TOKEN` is unset during local testing. |
 | **Multilingual Vector Store** | **ChromaDB + SentenceTransformers** | Lightweight CPU-friendly `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` cross-lingual semantic search. |
-| **Cross-Lingual LLM** | **Groq Free API / Google Gemini Free API** | Translates Urdu/English transcripts into **100% professional English** with strict Pydantic JSON schema validation. |
+| **Cross-Lingual LLM** | **Anthropic Claude (primary) with Groq & Google Gemini fallback** | Translates Urdu/English transcripts into **100% professional English** with strict Pydantic JSON schema validation. Claude uses tool-use to pin the response to the schema; Groq and Gemini catch the request if Claude is rate-limited or unavailable. |
 | **PDF Rendering** | **WeasyPrint** | Open-source HTML/CSS to executive PDF compiler with corporate tables, badges, and headers/footers. |
 | **Email Dispatch** | **Resend API / Gmail SMTP** | Free 3,000 emails/mo via Resend with automatic `smtplib` fallback. Tailored templates for **Attendees** vs. **Absentees**. |
 
