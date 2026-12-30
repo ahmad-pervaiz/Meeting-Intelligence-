@@ -1,15 +1,32 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 import '../models/meeting.dart';
 
 class ApiService {
   // Default to 10.0.2.2 for Android Emulator, or 127.0.0.1 for desktop/web testing
   static String baseUrl = "http://10.0.2.2:8000";
   static String? _authToken;
+  static const _baseUrlKey = 'api_base_url';
 
-  static void updateBaseUrl(String url) {
+  /// Short network timeout so the UI fails loudly rather than spinning forever
+  /// when the user's phone cannot reach the configured backend.
+  static const Duration authTimeout = Duration(seconds: 10);
+
+  /// Load any previously-saved base URL on cold start. Safe to call multiple times.
+  static Future<void> loadPersistedBaseUrl() async {
+    final prefs = await SharedPreferences.getInstance();
+    final saved = prefs.getString(_baseUrlKey);
+    if (saved != null && saved.isNotEmpty) {
+      baseUrl = saved.endsWith('/') ? saved.substring(0, saved.length - 1) : saved;
+    }
+  }
+
+  static Future<void> updateBaseUrl(String url) async {
     baseUrl = url.endsWith('/') ? url.substring(0, url.length - 1) : url;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_baseUrlKey, baseUrl);
   }
 
   static void setAuthToken(String? token) {

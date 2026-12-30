@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -31,11 +33,20 @@ class AuthService {
   }
 
   static Future<AuthSession> _authCall(String path, Map<String, String> body) async {
-    final res = await http.post(
-      Uri.parse('${ApiService.baseUrl}$path'),
-      headers: const {'Content-Type': 'application/json'},
-      body: jsonEncode(body),
-    );
+    final http.Response res;
+    try {
+      res = await http
+          .post(
+            Uri.parse('${ApiService.baseUrl}$path'),
+            headers: const {'Content-Type': 'application/json'},
+            body: jsonEncode(body),
+          )
+          .timeout(ApiService.authTimeout);
+    } on TimeoutException {
+      throw Exception('Could not reach the backend at ${ApiService.baseUrl}. Check the server URL from the settings icon.');
+    } on SocketException {
+      throw Exception('Could not reach the backend at ${ApiService.baseUrl}. Check the server URL from the settings icon.');
+    }
     final decoded = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
     if (res.statusCode >= 200 && res.statusCode < 300) {
       final session = AuthSession(

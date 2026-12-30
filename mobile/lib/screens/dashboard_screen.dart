@@ -64,8 +64,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ),
           FilledButton(
             onPressed: () async {
-              ApiService.updateBaseUrl(controller.text.trim());
-              Navigator.of(ctx).pop();
+              await ApiService.updateBaseUrl(controller.text.trim());
+              if (ctx.mounted) Navigator.of(ctx).pop();
               await _checkServer();
               if (mounted) {
                 context.read<MeetingProvider>().loadMeetings();

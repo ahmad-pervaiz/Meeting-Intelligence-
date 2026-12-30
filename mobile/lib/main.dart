@@ -6,9 +6,11 @@ import 'providers/auth_provider.dart';
 import 'providers/meeting_provider.dart';
 import 'screens/auth_screen.dart';
 import 'screens/dashboard_screen.dart';
+import 'services/api_service.dart';
 
-void main() {
+void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await ApiService.loadPersistedBaseUrl();
   runApp(const BilingualMeetingIntelligenceApp());
 }
 
