@@ -22,9 +22,11 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
   final _registerName = TextEditingController();
   final _registerEmail = TextEditingController();
   final _registerPassword = TextEditingController();
+  final _registerConfirmPassword = TextEditingController();
 
   bool _loginObscure = true;
   bool _registerObscure = true;
+  bool _registerConfirmObscure = true;
   bool? _serverReachable;
 
   @override
@@ -89,6 +91,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
     _registerName.dispose();
     _registerEmail.dispose();
     _registerPassword.dispose();
+    _registerConfirmPassword.dispose();
     super.dispose();
   }
 
@@ -161,7 +164,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                       ],
                     ),
                     SizedBox(
-                      height: 400,
+                      height: 470,
                       child: TabBarView(
                         controller: _tabs,
                         children: [
@@ -295,6 +298,24 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                 ),
               ),
               validator: (v) => v == null || v.length < 8 ? 'Password must be at least 8 characters' : null,
+            ),
+            const SizedBox(height: 12),
+            TextFormField(
+              controller: _registerConfirmPassword,
+              obscureText: _registerConfirmObscure,
+              decoration: InputDecoration(
+                labelText: 'Confirm password',
+                prefixIcon: const Icon(Icons.lock_person_outlined),
+                suffixIcon: IconButton(
+                  icon: Icon(_registerConfirmObscure ? Icons.visibility_off : Icons.visibility),
+                  onPressed: () => setState(() => _registerConfirmObscure = !_registerConfirmObscure),
+                ),
+              ),
+              validator: (v) {
+                if (v == null || v.isEmpty) return 'Re-enter your password';
+                if (v != _registerPassword.text) return 'Passwords do not match';
+                return null;
+              },
             ),
             const SizedBox(height: 20),
             FilledButton(
