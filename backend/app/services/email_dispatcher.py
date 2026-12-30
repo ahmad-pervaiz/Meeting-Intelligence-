@@ -4,19 +4,19 @@ import logging
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from email.mime.application import MIMEApplication
-from typing import List, Dict, Any
+from typing import List, Dict, Any, Literal
 from ..core.config import settings
 
 logger = logging.getLogger(__name__)
 
-ATTENDED_HTML_TEMPLATE = """<!DOCTYPE html>
+ATTENDED_HTML_TEMPLATE_EN = """<!DOCTYPE html>
 <html>
 <body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333;">
   <div style="max-width: 600px; margin: auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 8px;">
     <h2 style="color: #2b6cb0;">Meeting Summary & Follow-Up: {meeting_title}</h2>
     <p>Dear {name},</p>
     <p>Thank you for attending today's meeting. Below is a concise overview of the agreed outcomes and your assigned action items.</p>
-    
+
     <div style="background-color: #f7fafc; padding: 15px; border-left: 4px solid #3182ce; margin: 15px 0;">
       <h3 style="margin-top: 0; color: #2d3748;">Executive Summary</h3>
       <p style="margin-bottom: 0;">{executive_summary}</p>
@@ -26,21 +26,21 @@ ATTENDED_HTML_TEMPLATE = """<!DOCTYPE html>
     {action_items_html}
 
     <p style="margin-top: 20px;">The complete executive <strong>Minutes of Meeting (MoM) PDF</strong> is attached for your records.</p>
-    
+
     <hr style="border: none; border-top: 1px solid #edf2f7; margin: 20px 0;">
     <p style="font-size: 12px; color: #718096;">Generated automatically by Bilingual Meeting Intelligence System.</p>
   </div>
 </body>
 </html>"""
 
-ABSENT_HTML_TEMPLATE = """<!DOCTYPE html>
+ABSENT_HTML_TEMPLATE_EN = """<!DOCTYPE html>
 <html>
 <body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333;">
   <div style="max-width: 600px; margin: auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 8px;">
     <h2 style="color: #c53030;">Meeting Catch-Up Briefing: {meeting_title}</h2>
     <p>Dear {name},</p>
     <p>We missed you at today's meeting. Here is an executive briefing on the key decisions made and upcoming milestones so you stay fully aligned with the team.</p>
-    
+
     <div style="background-color: #f7fafc; padding: 15px; border-left: 4px solid #e53e3e; margin: 15px 0;">
       <h3 style="margin-top: 0; color: #2d3748;">Executive Summary</h3>
       <p style="margin-bottom: 0;">{executive_summary}</p>
@@ -50,12 +50,81 @@ ABSENT_HTML_TEMPLATE = """<!DOCTYPE html>
     {decisions_html}
 
     <p style="margin-top: 20px;">Please find the complete official <strong>Minutes of Meeting (MoM) PDF</strong> attached to review the full discussions.</p>
-    
+
     <hr style="border: none; border-top: 1px solid #edf2f7; margin: 20px 0;">
     <p style="font-size: 12px; color: #718096;">Generated automatically by Bilingual Meeting Intelligence System.</p>
   </div>
 </body>
 </html>"""
+
+ATTENDED_HTML_TEMPLATE_UR = """<!DOCTYPE html>
+<html dir="rtl" lang="ur">
+<body style="font-family: 'Noto Nastaliq Urdu', 'Jameel Noori Nastaleeq', Arial, sans-serif; line-height: 1.9; color: #333; direction: rtl; text-align: right;">
+  <div style="max-width: 600px; margin: auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 8px;">
+    <h2 style="color: #2b6cb0;">میٹنگ کا خلاصہ اور فالو اپ: {meeting_title}</h2>
+    <p>محترم {name}،</p>
+    <p>آج کی میٹنگ میں شرکت کا شکریہ۔ ذیل میں طے شدہ نتائج اور آپ کو تفویض کردہ ایکشن آئٹمز کا مختصر جائزہ موجود ہے۔</p>
+
+    <div style="background-color: #f7fafc; padding: 15px; border-right: 4px solid #3182ce; margin: 15px 0;">
+      <h3 style="margin-top: 0; color: #2d3748;">ایگزیکٹو خلاصہ</h3>
+      <p style="margin-bottom: 0;">{executive_summary}</p>
+    </div>
+
+    <h3>آپ کے ایکشن آئٹمز اور ڈیڈ لائنز</h3>
+    {action_items_html}
+
+    <p style="margin-top: 20px;">مکمل ایگزیکٹو <strong>منٹس آف میٹنگ (MoM) PDF</strong> آپ کے ریکارڈ کے لیے منسلک ہے۔</p>
+
+    <hr style="border: none; border-top: 1px solid #edf2f7; margin: 20px 0;">
+    <p style="font-size: 12px; color: #718096;">Bilingual Meeting Intelligence System کی جانب سے خودکار طور پر تیار کیا گیا۔</p>
+  </div>
+</body>
+</html>"""
+
+ABSENT_HTML_TEMPLATE_UR = """<!DOCTYPE html>
+<html dir="rtl" lang="ur">
+<body style="font-family: 'Noto Nastaliq Urdu', 'Jameel Noori Nastaleeq', Arial, sans-serif; line-height: 1.9; color: #333; direction: rtl; text-align: right;">
+  <div style="max-width: 600px; margin: auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 8px;">
+    <h2 style="color: #c53030;">میٹنگ کیچ اپ بریفنگ: {meeting_title}</h2>
+    <p>محترم {name}،</p>
+    <p>ہمیں آج کی میٹنگ میں آپ کی کمی محسوس ہوئی۔ ذیل میں اہم فیصلوں اور آنے والے سنگِ میل کا ایگزیکٹو خلاصہ ہے تاکہ آپ ٹیم کے ساتھ مکمل ہم آہنگ رہیں۔</p>
+
+    <div style="background-color: #f7fafc; padding: 15px; border-right: 4px solid #e53e3e; margin: 15px 0;">
+      <h3 style="margin-top: 0; color: #2d3748;">ایگزیکٹو خلاصہ</h3>
+      <p style="margin-bottom: 0;">{executive_summary}</p>
+    </div>
+
+    <h3>اہم طے شدہ فیصلے</h3>
+    {decisions_html}
+
+    <p style="margin-top: 20px;">تفصیلی گفتگو کا جائزہ لینے کے لیے باقاعدہ <strong>منٹس آف میٹنگ (MoM) PDF</strong> منسلک ہے۔</p>
+
+    <hr style="border: none; border-top: 1px solid #edf2f7; margin: 20px 0;">
+    <p style="font-size: 12px; color: #718096;">Bilingual Meeting Intelligence System کی جانب سے خودکار طور پر تیار کیا گیا۔</p>
+  </div>
+</body>
+</html>"""
+
+_ATTENDED_SUBJECTS = {
+    "en": "Meeting Minutes & Action Items: {title}",
+    "ur": "میٹنگ منٹس اور ایکشن آئٹمز: {title}",
+}
+_ABSENT_SUBJECTS = {
+    "en": "Catch-Up Briefing: {title}",
+    "ur": "کیچ اپ بریفنگ: {title}",
+}
+_NO_ACTIONS_LINE = {
+    "en": "<p>No specific action items assigned to you.</p>",
+    "ur": "<p>آپ کے لیے کوئی مخصوص ایکشن آئٹم تفویض نہیں کیا گیا۔</p>",
+}
+_NO_DECISIONS_LINE = {
+    "en": "<p>Please refer to the attached PDF for comprehensive discussion notes.</p>",
+    "ur": "<p>تفصیلی گفتگو کے نوٹس کے لیے منسلکہ PDF دیکھیں۔</p>",
+}
+_ORGANIZER_NOTE = {
+    "en": "<em>Note from Organizer:</em>",
+    "ur": "<em>منتظم کی جانب سے نوٹ:</em>",
+}
 
 class EmailDispatcherService:
     @classmethod
@@ -134,10 +203,12 @@ class EmailDispatcherService:
         }
 
     @classmethod
-    def _build_attended_email(cls, name: str, title: str, summary: Dict[str, Any], custom_msg: str = None) -> str:
+    def _build_attended_email(cls, name: str, title: str, summary: Dict[str, Any], custom_msg: str = None, language: str = "en") -> str:
+        language = language if language in {"en", "ur"} else "en"
+        template = ATTENDED_HTML_TEMPLATE_UR if language == "ur" else ATTENDED_HTML_TEMPLATE_EN
         exec_sum = summary.get("executive_summary", "")
         action_items = summary.get("action_items", [])
-        
+
         # Filter action items for this participant if name matches
         relevant_actions = [a for a in action_items if name.lower() in a.get("owner", "").lower()]
 
@@ -146,22 +217,24 @@ class EmailDispatcherService:
                 f"<li><strong>{a.get('task')}</strong> — Owner: {a.get('owner')} | Deadline: {a.get('deadline')}</li>"
                 for a in relevant_actions
             ])
-            action_html = f"<ul style='padding-left: 20px;'>{items_list}</ul>"
+            action_html = f"<ul style='padding-inline-start: 20px;'>{items_list}</ul>"
         else:
-            action_html = "<p>No specific action items assigned to you.</p>"
+            action_html = _NO_ACTIONS_LINE[language]
 
         if custom_msg:
-            exec_sum = f"<em>Note from Organizer:</em> {custom_msg}<br><br>{exec_sum}"
+            exec_sum = f"{_ORGANIZER_NOTE[language]} {custom_msg}<br><br>{exec_sum}"
 
-        return ATTENDED_HTML_TEMPLATE.format(
+        return template.format(
             name=name,
             meeting_title=title,
             executive_summary=exec_sum,
-            action_items_html=action_html
+            action_items_html=action_html,
         )
 
     @classmethod
-    def _build_absent_email(cls, name: str, title: str, summary: Dict[str, Any], custom_msg: str = None) -> str:
+    def _build_absent_email(cls, name: str, title: str, summary: Dict[str, Any], custom_msg: str = None, language: str = "en") -> str:
+        language = language if language in {"en", "ur"} else "en"
+        template = ABSENT_HTML_TEMPLATE_UR if language == "ur" else ABSENT_HTML_TEMPLATE_EN
         exec_sum = summary.get("executive_summary", "")
         decisions = summary.get("decisions", [])
 
@@ -170,18 +243,18 @@ class EmailDispatcherService:
                 f"<li><strong>{d.get('decision')}</strong> <span style='color: #718096; font-size: 11px;'>[{d.get('timestamp')}]</span></li>"
                 for d in decisions
             ])
-            decisions_html = f"<ul style='padding-left: 20px;'>{items_list}</ul>"
+            decisions_html = f"<ul style='padding-inline-start: 20px;'>{items_list}</ul>"
         else:
-            decisions_html = "<p>Please refer to the attached PDF for comprehensive discussion notes.</p>"
+            decisions_html = _NO_DECISIONS_LINE[language]
 
         if custom_msg:
-            exec_sum = f"<em>Note from Organizer:</em> {custom_msg}<br><br>{exec_sum}"
+            exec_sum = f"{_ORGANIZER_NOTE[language]} {custom_msg}<br><br>{exec_sum}"
 
-        return ABSENT_HTML_TEMPLATE.format(
+        return template.format(
             name=name,
             meeting_title=title,
             executive_summary=exec_sum,
-            decisions_html=decisions_html
+            decisions_html=decisions_html,
         )
 
     @classmethod
