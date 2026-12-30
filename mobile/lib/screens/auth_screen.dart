@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/auth_provider.dart';
+import '../services/api_service.dart';
 
 class AuthScreen extends StatefulWidget {
   const AuthScreen({super.key});
@@ -24,11 +25,60 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
 
   bool _loginObscure = true;
   bool _registerObscure = true;
+  bool? _serverReachable;
 
   @override
   void initState() {
     super.initState();
     _tabs = TabController(length: 2, vsync: this);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _probeServer());
+  }
+
+  Future<void> _probeServer() async {
+    final ok = await ApiService.checkHealth();
+    if (mounted) setState(() => _serverReachable = ok);
+  }
+
+  Future<void> _openServerSettings() async {
+    final controller = TextEditingController(text: ApiService.baseUrl);
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Text('Backend Server URL'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              "Enter the backend base URL. For a real phone use your computer's LAN IP (e.g. http://192.168.1.50:8000). For the Android emulator keep http://10.0.2.2:8000.",
+              style: TextStyle(fontSize: 13, color: Colors.black54),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: controller,
+              autofocus: true,
+              decoration: const InputDecoration(
+                labelText: 'Base URL',
+                prefixIcon: Icon(Icons.dns_rounded),
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Cancel')),
+          FilledButton(
+            onPressed: () async {
+              await ApiService.updateBaseUrl(controller.text.trim());
+              if (ctx.mounted) Navigator.of(ctx).pop();
+              await _probeServer();
+            },
+            child: const Text('Save & Test'),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -77,6 +127,10 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              Align(
+                alignment: Alignment.centerRight,
+                child: _buildServerStatusPill(),
+              ),
               const SizedBox(height: 12),
               Icon(Icons.mic_rounded, size: 56, color: theme.colorScheme.primary),
               const SizedBox(height: 12),
@@ -121,6 +175,42 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildServerStatusPill() {
+    final reachable = _serverReachable;
+    final color = reachable == null
+        ? Colors.grey
+        : reachable
+            ? Colors.green
+            : Colors.orange;
+    final label = reachable == null
+        ? 'Checking…'
+        : reachable
+            ? 'Server online'
+            : 'Server unreachable';
+    return InkWell(
+      onTap: _openServerSettings,
+      borderRadius: BorderRadius.circular(20),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: color, width: 1),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.circle, size: 8, color: color),
+            const SizedBox(width: 6),
+            Text(label, style: TextStyle(color: color, fontSize: 11.5, fontWeight: FontWeight.w600)),
+            const SizedBox(width: 6),
+            Icon(Icons.settings, size: 13, color: color),
+          ],
         ),
       ),
     );
