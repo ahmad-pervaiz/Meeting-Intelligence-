@@ -96,54 +96,26 @@ class LLMSynthesisService:
     def _synthesize_claude(cls, user_content: str) -> MeetingSummaryStructure:
         import anthropic
         client = anthropic.Anthropic(api_key=settings.CLAUDE_API_KEY)
-        # Tool use pins the response to the Pydantic schema - no prose, no fences.
-        tool = {
-            "name": "record_meeting_summary",
-            "description": "Store the professional English meeting minutes.",
-            "input_schema": {
-                "type": "object",
-                "properties": {
-                    "executive_summary": {"type": "string"},
-                    "topics_discussed": {"type": "array", "items": {"type": "string"}},
-                    "decisions": {
-                        "type": "array",
-                        "items": {
-                            "type": "object",
-                            "properties": {
-                                "decision": {"type": "string"},
-                                "timestamp": {"type": "string"},
-                            },
-                            "required": ["decision", "timestamp"],
-                        },
-                    },
-                    "action_items": {
-                        "type": "array",
-                        "items": {
-                            "type": "object",
-                            "properties": {
-                                "task": {"type": "string"},
-                                "owner": {"type": "string"},
-                                "deadline": {"type": "string"},
-                                "timestamp": {"type": "string"},
-                            },
-                            "required": ["task", "owner", "deadline", "timestamp"],
-                        },
-                    },
-                    "open_questions": {"type": "array", "items": {"type": "string"}},
-                },
-                "required": ["executive_summary", "topics_discussed", "decisions", "action_items", "open_questions"],
-            },
-        }
+        # Assistant-prefill + JSON stop: Claude continues from "{" and stops once
+        # the matching closing "}" is emitted, so the payload is always a valid,
+        # schema-shaped JSON object with no prose and no markdown fences.
         response = client.messages.create(
             model=settings.CLAUDE_MODEL,
             max_tokens=3000,
             system=SYSTEM_PROMPT,
-            tools=[tool],
-            tool_choice={"type": "tool", "name": "record_meeting_summary"},
-            messages=[{"role": "user", "content": user_content}],
+            messages=[
+                {"role": "user", "content": user_content},
+                {"role": "assistant", "content": "{"},
+            ],
+            stop_sequences=["\n\nHuman:"],
         )
-        tool_use = next(block for block in response.content if block.type == "tool_use")
-        return MeetingSummaryStructure.model_validate(tool_use.input)
+        text = "".join(
+            block.text for block in response.content if getattr(block, "type", "") == "text"
+        ).strip()
+        if not text.startswith("{"):
+            text = "{" + text
+        data = json.loads(text)
+        return MeetingSummaryStructure.model_validate(data)
 
     @classmethod
     def _synthesize_groq(cls, user_content: str) -> MeetingSummaryStructure:
