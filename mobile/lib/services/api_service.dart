@@ -6,9 +6,20 @@ import '../models/meeting.dart';
 class ApiService {
   // Default to 10.0.2.2 for Android Emulator, or 127.0.0.1 for desktop/web testing
   static String baseUrl = "http://10.0.2.2:8000";
+  static String? _authToken;
 
   static void updateBaseUrl(String url) {
     baseUrl = url.endsWith('/') ? url.substring(0, url.length - 1) : url;
+  }
+
+  static void setAuthToken(String? token) {
+    _authToken = token;
+  }
+
+  static Map<String, String> authHeaders({Map<String, String>? extra}) {
+    final headers = <String, String>{if (extra != null) ...extra};
+    if (_authToken != null) headers['Authorization'] = 'Bearer $_authToken';
+    return headers;
   }
 
   static Future<bool> checkHealth() async {
