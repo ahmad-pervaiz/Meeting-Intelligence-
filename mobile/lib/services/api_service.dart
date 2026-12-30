@@ -75,11 +75,11 @@ class ApiService {
     throw Exception('Speaker mapping failed: ${res.statusCode}');
   }
 
-  static Future<AskResponse> askQuestion(String meetingId, String question) async {
+  static Future<AskResponse> askQuestion(String meetingId, String question, {String language = 'en'}) async {
     final res = await http.post(
       Uri.parse('$baseUrl/api/meetings/$meetingId/ask'),
       headers: {'Content-Type': 'application/json'},
-      body: jsonEncode({'question': question}),
+      body: jsonEncode({'question': question, 'language': language}),
     );
     if (res.statusCode == 200) {
       final data = jsonDecode(utf8.decode(res.bodyBytes));

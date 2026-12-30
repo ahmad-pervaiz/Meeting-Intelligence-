@@ -125,11 +125,11 @@ class MeetingProvider extends ChangeNotifier {
     }
   }
 
-  Future<AskResponse> askQuestion(String question) async {
+  Future<AskResponse> askQuestion(String question, {String language = 'en'}) async {
     if (_selectedMeeting == null) {
       throw Exception("No meeting selected");
     }
-    return await ApiService.askQuestion(_selectedMeeting!.id, question);
+    return await ApiService.askQuestion(_selectedMeeting!.id, question, language: language);
   }
 
   Future<Map<String, dynamic>> distributeMeeting({String? customMessage}) async {

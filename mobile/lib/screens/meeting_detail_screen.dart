@@ -25,6 +25,7 @@ class _MeetingDetailScreenState extends State<MeetingDetailScreen> with SingleTi
   final List<Map<String, dynamic>> _chatMessages = [];
   bool _isAsking = false;
   bool _isDistributing = false;
+  String _answerLanguage = 'en';
 
   @override
   void initState() {
@@ -72,20 +73,22 @@ class _MeetingDetailScreenState extends State<MeetingDetailScreen> with SingleTi
     final q = _chatController.text.trim();
     if (q.isEmpty) return;
 
+    final askLanguage = _answerLanguage;
     _chatController.clear();
     setState(() {
-      _chatMessages.add({'role': 'user', 'text': q});
+      _chatMessages.add({'role': 'user', 'text': q, 'language': askLanguage});
       _isAsking = true;
     });
 
     try {
       final provider = context.read<MeetingProvider>();
-      final resp = await provider.askQuestion(q);
+      final resp = await provider.askQuestion(q, language: askLanguage);
       setState(() {
         _chatMessages.add({
           'role': 'assistant',
           'text': resp.answer,
           'citations': resp.citations,
+          'language': askLanguage,
         });
       });
     } catch (e) {
@@ -497,6 +500,36 @@ class _MeetingDetailScreenState extends State<MeetingDetailScreen> with SingleTi
   Widget _buildRagChatTab(Meeting meeting) {
     return Column(
       children: [
+        // Language toggle: English | اردو
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
+          child: Row(
+            children: [
+              const Text(
+                'Answer in:',
+                style: TextStyle(fontSize: 12.5, color: Colors.black54, fontWeight: FontWeight.w500),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: SegmentedButton<String>(
+                  style: ButtonStyle(
+                    visualDensity: VisualDensity.compact,
+                    textStyle: WidgetStateProperty.all(const TextStyle(fontSize: 12.5)),
+                  ),
+                  segments: const [
+                    ButtonSegment(value: 'en', label: Text('English'), icon: Icon(Icons.abc, size: 16)),
+                    ButtonSegment(value: 'ur', label: Text('اردو'), icon: Icon(Icons.translate, size: 16)),
+                  ],
+                  selected: {_answerLanguage},
+                  onSelectionChanged: (selection) {
+                    setState(() => _answerLanguage = selection.first);
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+
         // Suggestion chips
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
@@ -551,6 +584,7 @@ class _MeetingDetailScreenState extends State<MeetingDetailScreen> with SingleTi
                     final msg = _chatMessages[idx];
                     final isUser = msg['role'] == 'user';
                     final citations = msg['citations'] as List<Citation>? ?? [];
+                    final isUrdu = msg['language'] == 'ur';
 
                     return Align(
                       alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
@@ -563,10 +597,11 @@ class _MeetingDetailScreenState extends State<MeetingDetailScreen> with SingleTi
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                          crossAxisAlignment: isUrdu ? CrossAxisAlignment.end : CrossAxisAlignment.start,
                           children: [
                             Text(
                               msg['text'],
+                              textDirection: isUrdu ? TextDirection.rtl : TextDirection.ltr,
                               style: TextStyle(
                                 color: isUser ? Colors.white : Colors.black87,
                                 fontSize: 13.5,
