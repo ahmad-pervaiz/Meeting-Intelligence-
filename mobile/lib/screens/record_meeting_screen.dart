@@ -72,12 +72,12 @@ class _RecordMeetingScreenState extends State<RecordMeetingScreen> {
   }
 
   Future<void> _pickAudioFile() async {
-    final result = await FilePicker.platform.pickFiles(
+    final picked = await FilePicker.pickFiles(
       type: FileType.custom,
       allowedExtensions: ['wav', 'mp3', 'm4a', 'aac', 'ogg', 'webm'],
     );
-    if (result != null && result.files.single.path != null) {
-      setState(() => _audioFilePath = result.files.single.path);
+    if (picked.isNotEmpty && picked.first.path != null) {
+      setState(() => _audioFilePath = picked.first.path);
     }
   }
 

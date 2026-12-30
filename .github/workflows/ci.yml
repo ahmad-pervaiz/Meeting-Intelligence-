@@ -4,8 +4,12 @@ on:
   push:
     branches:
       - main
+      - dev
       - feature/backend-core-pipeline
   pull_request:
+    branches:
+      - main
+      - dev
   workflow_dispatch:
 
 permissions:
@@ -17,7 +21,7 @@ concurrency:
 
 jobs:
   backend:
-    name: Backend tests
+    name: Backend tests (Python 3.11)
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -61,6 +65,7 @@ jobs:
       - name: Run backend tests
         env:
           PYTHONPATH: .
+          PYTHONUNBUFFERED: "1"
           # No API keys in CI: the synthesis, RAG and email services are
           # exercised through their local fallback paths.
           GROQ_API_KEY: ""
@@ -70,7 +75,7 @@ jobs:
         run: python -m pytest backend/tests/test_pipeline.py -v
 
   mobile:
-    name: Mobile analyze and test
+    name: Flutter analysis and tests
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
@@ -83,6 +88,7 @@ jobs:
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
+          flutter-version: '3.47.9'
           channel: stable
           cache: true
 
@@ -94,3 +100,22 @@ jobs:
 
       - name: Run tests
         run: flutter test
+
+  repository:
+    name: Repository integrity
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Verify generated project statistics
+        run: python scripts/project_stats.py --check
+
+      - name: Guard against committed secrets and runtime data
+        run: |
+          ! git ls-files | grep -E '(^|/)(\.env|.*\.db|.*\.sqlite3|upload-keystore\.jks|key\.properties)$'

@@ -1,8 +1,25 @@
 # 🎙️ Bilingual (Urdu & English) Meeting Intelligence & Automated Follow-Up System
 
+[![CI](https://github.com/ahmad-pervaiz/Meeting-Intelligence-/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ahmad-pervaiz/Meeting-Intelligence-/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Python 3.11](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)](backend/requirements.txt)
+[![Flutter](https://img.shields.io/badge/Flutter-stable-02569B?logo=flutter&logoColor=white)](mobile/pubspec.yaml)
+
 An end-to-end, **100% free-tier full-stack system** that records and analyzes live or pre-recorded meetings conducted in **Urdu, English, or mixed Urdu–English code-switching**, and automatically generates executive-ready, **100% Professional English Minutes of Meeting (MoM) PDFs**, interactive RAG question-answering, and tailored multi-channel follow-ups (Email & Android Share Sheet).
 
 Built for deployment on the **Google Play Store** (mobile client) and **Hugging Face Spaces / Render** (cloud AI backend).
+
+## Current readiness
+
+This is a development prototype with implemented Flutter and FastAPI workflows, not a verified production deployment.
+
+- English summary generation requires a working Groq or Gemini key. Missing or failed providers mark the processing job as failed; no placeholder meeting conclusions are generated.
+- Email delivery reports `completed`, `partial`, `failed`, or `no_recipients`. Only successful provider submissions count as sent; these do not confirm inbox receipt.
+- Uploads validate participant records and audio extensions, reject empty files, and enforce `MAX_UPLOAD_BYTES` (100 MiB by default).
+- Architecture graph files describe the earlier implementation snapshot; consult source files for these latest fixes.
+- Real Urdu/English speech accuracy, speaker identification, live cloud integrations, and physical Android recording/sharing still need end-to-end validation. The energy/VAD fallback is a heuristic, not verified speaker identification.
+- Public deployment still needs authentication and per-user access control, durable background jobs, and operational hardening. Current API routes expose the shared meeting collection without authentication.
+- Android release builds currently use debug signing. Configure a private release keystore before store submission; no Play Store publication is claimed.
 
 ---
 
@@ -43,6 +60,19 @@ flowchart TD
 
 ---
 
+## 🧭 Architecture Knowledge Graph
+
+The repository includes a Graphify-generated architecture graph for navigating dependencies, workflows, and cross-file concepts:
+
+- [Interactive graph](graphify-out/graph.html) — browser-based architecture explorer.
+- [Architecture report](graphify-out/GRAPH_REPORT.md) — communities, central nodes, and suggested investigations.
+- [GraphRAG data](graphify-out/graph.json) — machine-readable graph with **685 nodes**, **980 edges**, and **45 communities**.
+- [Knowledge-graph workflow](docs/KNOWLEDGE_GRAPH.md) — reproducible refresh process and integrity notes.
+
+Current maintained scope: **16 backend source files**, **16 mobile source files**, **9 API routes**, and automated regression tests. See [Project Statistics](docs/PROJECT_STATS.md) for reproducible measurements.
+
+---
+
 ## ⚙️ 100% Free-Tier & Hardware-Optimized Tech Stack
 
 | Layer | Technology | Free-Tier & Hardware Optimization Justification |
@@ -52,7 +82,7 @@ flowchart TD
 | **Speech-to-Text** | **`faster-whisper` (`large-v3-turbo`)** | CPU quantized (`compute_type="int8"`, `cpu_threads=4`), keeping RAM usage under **1.6GB** on 16GB RAM machines. Caches automatically in `~/.cache/huggingface`. |
 | **Speaker Diarization** | **`pyannote.audio` & VAD Fallback** | Millisecond speaker alignment with an automatic acoustic energy/VAD clustering fallback if `HF_TOKEN` is unset during local testing. |
 | **Multilingual Vector Store** | **ChromaDB + SentenceTransformers** | Lightweight CPU-friendly `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` cross-lingual semantic search. |
-| **Cross-Lingual LLM** | **Groq Free API / Google Gemini Free API** | Translates Urdu/English transcripts into **100% professional English** with strict Pydantic JSON schema validation. |
+| **Cross-Lingual LLM** | **Anthropic Claude (primary) with Groq & Google Gemini fallback** | Translates Urdu/English transcripts into **100% professional English** with strict Pydantic JSON schema validation. Claude uses tool-use to pin the response to the schema; Groq and Gemini catch the request if Claude is rate-limited or unavailable. |
 | **PDF Rendering** | **WeasyPrint** | Open-source HTML/CSS to executive PDF compiler with corporate tables, badges, and headers/footers. |
 | **Email Dispatch** | **Resend API / Gmail SMTP** | Free 3,000 emails/mo via Resend with automatic `smtplib` fallback. Tailored templates for **Attendees** vs. **Absentees**. |
 
@@ -88,8 +118,7 @@ flowchart TD
 │   │   └── test_pipeline.py          # Pytest verification suite (audio, STT, synthesis, PDF)
 │   ├── Dockerfile                    # CPU-optimized Hugging Face Spaces / Render image
 │   ├── requirements.txt              # Backend dependencies
-│   ├── .env.example                  # Environment configuration template
-│   └── .env                          # Local environment variables
+│   └── .env.example                  # Environment configuration template
 ├── mobile/
 │   ├── android/
 │   │   └── app/src/main/AndroidManifest.xml # Permissions (Microphone, Storage, Network)
@@ -113,7 +142,15 @@ flowchart TD
 │   ├── test/
 │   │   └── widget_test.dart          # Flutter model and widget test suite
 │   └── pubspec.yaml                  # Mobile dependencies
-└── README.md
+├── graphify-out/                      # Shareable architecture graph and report
+├── docs/                              # Knowledge-graph guide and generated project stats
+├── scripts/                           # Graph refresh and statistics tooling
+├── .github/                           # CI, Dependabot, ownership, and contribution templates
+├── CONTRIBUTING.md                    # Development and pull-request guidelines
+├── SECURITY.md                        # Private vulnerability-reporting policy
+├── CODE_OF_CONDUCT.md                 # Community participation standard
+├── LICENSE                            # MIT license
+└── README.md                          # Project overview and setup
 ```
 
 ---
@@ -148,9 +185,11 @@ cp .env.example .env
 
 ### 3. Run Backend Verification Tests
 ```bash
-PYTHONPATH=. .venv/bin/pytest tests/test_pipeline.py -v
+cd ..
+PYTHONPATH=. backend/.venv/bin/python -m pytest backend/tests/test_pipeline.py -v
+cd backend
 ```
-*All 6 pipeline tests (Audio Normalization, Diarization, LLM English Synthesis, WeasyPrint PDF, Email Dispatch, and RAG Indexing) will run and pass.*
+Tests isolate their database and artifacts in temporary storage. LLM/email providers and embedding inference are mocked; these checks do not establish live-provider accuracy or email delivery.
 
 ### 4. Start Backend Server
 ```bash
@@ -235,7 +274,7 @@ Upload this `.aab` directly to Google Play Console under **Closed Testing**.
 ---
 
 ## 📄 License & Credits
-Licensed under the **MIT License**.
+Licensed under the [MIT License](LICENSE). Contributions are welcome—see [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), and the [Code of Conduct](CODE_OF_CONDUCT.md).
 - Speech-to-Text: `faster-whisper` (OpenAI Whisper + CTranslate2)
 - Diarization: `pyannote/speaker-diarization-3.1`
 - PDF Engine: `WeasyPrint`

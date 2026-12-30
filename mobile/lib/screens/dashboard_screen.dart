@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:file_picker/file_picker.dart';
+import '../providers/auth_provider.dart';
 import '../providers/meeting_provider.dart';
 import '../services/api_service.dart';
 import 'record_meeting_screen.dart';
@@ -78,17 +79,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Future<void> _pickAudioFile() async {
-    final result = await FilePicker.platform.pickFiles(
+    final picked = await FilePicker.pickFiles(
       type: FileType.custom,
       allowedExtensions: ['wav', 'mp3', 'm4a', 'aac', 'ogg', 'webm'],
     );
 
-    if (result != null && result.files.single.path != null) {
+    if (picked.isNotEmpty && picked.first.path != null) {
       if (!mounted) return;
       Navigator.push(
         context,
         MaterialPageRoute(
-          builder: (_) => RecordMeetingScreen(importedAudioPath: result.files.single.path),
+          builder: (_) => RecordMeetingScreen(importedAudioPath: picked.first.path),
         ),
       );
     }
@@ -141,6 +142,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             tooltip: 'Server Settings',
             onPressed: _showServerSettings,
           ),
+          _buildAccountMenu(context),
         ],
       ),
       body: RefreshIndicator(
@@ -355,6 +357,59 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildAccountMenu(BuildContext context) {
+    final user = context.watch<AuthProvider>().user;
+    final initials = (user?.name.isNotEmpty ?? false)
+        ? user!.name.trim().split(RegExp(r'\s+')).take(2).map((p) => p[0].toUpperCase()).join()
+        : '?';
+
+    return PopupMenuButton<String>(
+      tooltip: 'Account',
+      icon: CircleAvatar(
+        radius: 14,
+        backgroundColor: Colors.white24,
+        child: Text(
+          initials,
+          style: const TextStyle(fontSize: 11, color: Colors.white, fontWeight: FontWeight.bold),
+        ),
+      ),
+      onSelected: (value) async {
+        if (value == 'signout') {
+          await context.read<AuthProvider>().signOut();
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Signed out.')),
+            );
+          }
+        }
+      },
+      itemBuilder: (ctx) => [
+        PopupMenuItem<String>(
+          enabled: false,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(user?.name ?? 'Guest', style: const TextStyle(fontWeight: FontWeight.w600)),
+              if (user?.email != null)
+                Text(user!.email, style: const TextStyle(fontSize: 11, color: Colors.black54)),
+            ],
+          ),
+        ),
+        const PopupMenuDivider(),
+        const PopupMenuItem<String>(
+          value: 'signout',
+          child: Row(
+            children: [
+              Icon(Icons.logout, size: 18, color: Colors.redAccent),
+              SizedBox(width: 8),
+              Text('Sign out'),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

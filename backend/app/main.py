@@ -5,7 +5,7 @@ from fastapi.staticfiles import StaticFiles
 
 from .core.config import settings
 from .core.database import Base, engine
-from .routes import health, meetings
+from .routes import auth, health, meetings
 
 logging.basicConfig(
     level=logging.INFO,
@@ -37,10 +37,11 @@ app.mount("/static/pdfs", StaticFiles(directory=settings.PDF_STORAGE_DIR), name=
 
 # Register API Routers
 app.include_router(health.router)
+app.include_router(auth.router)
 app.include_router(meetings.router)
 
 @app.get("/")
-def root():
+async def root():
     return {
         "service": "Bilingual Meeting Intelligence & Automated Follow-Up System",
         "docs_url": "/docs",

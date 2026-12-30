@@ -1,12 +1,39 @@
 from pydantic import BaseModel, EmailStr, Field, ConfigDict
-from typing import List, Optional, Dict, Any
+from typing import List, Optional, Dict, Any, Literal
 from datetime import datetime
+
+
+# --- Auth ---
+class UserRegister(BaseModel):
+    name: str = Field(..., min_length=1, max_length=255, json_schema_extra={"example": "Ali Khan"})
+    email: EmailStr = Field(..., json_schema_extra={"example": "ali@example.com"})
+    password: str = Field(..., min_length=8, max_length=128, json_schema_extra={"example": "super-secret-pw"})
+
+
+class UserLogin(BaseModel):
+    email: EmailStr = Field(..., json_schema_extra={"example": "ali@example.com"})
+    password: str = Field(..., min_length=1, max_length=128)
+
+
+class UserPublic(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: str
+    name: str
+    email: EmailStr
+    created_at: datetime
+
+
+class TokenResponse(BaseModel):
+    access_token: str
+    token_type: Literal["bearer"] = "bearer"
+    user: UserPublic
+
 
 # --- Participants ---
 class ParticipantBase(BaseModel):
-    name: str = Field(..., json_schema_extra={"example": "Ali Khan"})
+    name: str = Field(..., min_length=1, json_schema_extra={"example": "Ali Khan"})
     email: EmailStr = Field(..., json_schema_extra={"example": "ali.khan@example.com"})
-    status: str = Field(default="Attended", json_schema_extra={"example": "Attended"})  # "Attended" or "Absent"
+    status: Literal["Attended", "Absent"] = Field(default="Attended", json_schema_extra={"example": "Attended"})  # "Attended" or "Absent"
     speaker_label: Optional[str] = Field(default=None, json_schema_extra={"example": "SPEAKER_00"})
 
 class ParticipantCreate(ParticipantBase):
@@ -76,6 +103,7 @@ class SpeakerMappingRequest(BaseModel):
 
 class AskQuestionRequest(BaseModel):
     question: str = Field(..., json_schema_extra={"example": "What was decided regarding the deployment deadline?"})
+    language: Literal["en", "ur"] = Field(default="en", description="Answer language: 'en' for English, 'ur' for Urdu")
 
 class Citation(BaseModel):
     speaker: str

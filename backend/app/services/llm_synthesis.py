@@ -2,7 +2,7 @@ import json
 import logging
 from typing import List, Dict, Any, Optional
 from ..core.config import settings
-from ..models.schemas import MeetingSummaryStructure, DecisionItem, ActionItem
+from ..models.schemas import MeetingSummaryStructure
 
 logger = logging.getLogger(__name__)
 
@@ -47,7 +47,7 @@ class LLMSynthesisService:
     ) -> MeetingSummaryStructure:
         """
         Synthesizes a bilingual meeting transcript into structured English minutes.
-        Tries Groq API first, then Gemini API, then fallback rule-based synthesizer.
+        Tries Claude, then Groq, then Gemini. Fails explicitly if all providers reject the request.
         """
         # Format transcript lines
         roster_info = ""
@@ -64,7 +64,15 @@ class LLMSynthesisService:
 
         user_content = f"{roster_info}TRANSCRIPT:\n{transcript_text}"
 
-        # 1. Try Groq Free API
+        # 1. Try Claude (primary, highest quality for bilingual synthesis)
+        if settings.CLAUDE_API_KEY and settings.CLAUDE_API_KEY.strip():
+            try:
+                logger.info(f"Synthesizing meeting with Claude API ({settings.CLAUDE_MODEL})...")
+                return cls._synthesize_claude(user_content)
+            except Exception as e:
+                logger.error(f"Claude synthesis failed: {e}. Trying next provider...")
+
+        # 2. Try Groq Free API
         if settings.GROQ_API_KEY and settings.GROQ_API_KEY.strip():
             try:
                 logger.info(f"Synthesizing meeting with Groq API ({settings.GROQ_MODEL})...")
@@ -72,17 +80,42 @@ class LLMSynthesisService:
             except Exception as e:
                 logger.error(f"Groq synthesis failed: {e}. Trying next provider...")
 
-        # 2. Try Gemini Free API
+        # 3. Try Gemini Free API
         if settings.GEMINI_API_KEY and settings.GEMINI_API_KEY.strip():
             try:
                 logger.info(f"Synthesizing meeting with Gemini API ({settings.GEMINI_MODEL})...")
                 return cls._synthesize_gemini(user_content)
             except Exception as e:
-                logger.error(f"Gemini synthesis failed: {e}. Trying fallback...")
+                logger.error(f"Gemini synthesis failed: {e}. No fallback left.")
 
-        # 3. Fallback synthesizer (Extractive / Mock for zero-key local operation)
-        logger.warning("No LLM API key configured or API calls failed. Using internal synthesis engine fallback.")
-        return cls._synthesize_fallback(segments, participants_roster)
+        raise RuntimeError(
+            "English meeting synthesis is unavailable. Configure a working Claude, Groq, or Gemini API key."
+        )
+
+    @classmethod
+    def _synthesize_claude(cls, user_content: str) -> MeetingSummaryStructure:
+        import anthropic
+        client = anthropic.Anthropic(api_key=settings.CLAUDE_API_KEY)
+        # Assistant-prefill + JSON stop: Claude continues from "{" and stops once
+        # the matching closing "}" is emitted, so the payload is always a valid,
+        # schema-shaped JSON object with no prose and no markdown fences.
+        response = client.messages.create(
+            model=settings.CLAUDE_MODEL,
+            max_tokens=3000,
+            system=SYSTEM_PROMPT,
+            messages=[
+                {"role": "user", "content": user_content},
+                {"role": "assistant", "content": "{"},
+            ],
+            stop_sequences=["\n\nHuman:"],
+        )
+        text = "".join(
+            block.text for block in response.content if getattr(block, "type", "") == "text"
+        ).strip()
+        if not text.startswith("{"):
+            text = "{" + text
+        data = json.loads(text)
+        return MeetingSummaryStructure.model_validate(data)
 
     @classmethod
     def _synthesize_groq(cls, user_content: str) -> MeetingSummaryStructure:
@@ -115,71 +148,6 @@ class LLMSynthesisService:
         content = response.text.strip()
         data = json.loads(content)
         return MeetingSummaryStructure.model_validate(data)
-
-    @classmethod
-    def _synthesize_fallback(
-        cls,
-        segments: List[Dict[str, Any]],
-        participants_roster: Optional[List[Dict[str, Any]]] = None
-    ) -> MeetingSummaryStructure:
-        """
-        Rule-based / keyword-assisted extractive synthesis for zero-cost offline local testing.
-        Translates/paraphrases standard terms into clean English.
-        """
-        full_text = " ".join([s.get("text", "") for s in segments])
-        
-        # Determine owners from roster
-        owners = [p.get("name") for p in (participants_roster or []) if p.get("status") == "Attended"]
-        first_owner = owners[0] if owners else "Assigned Lead"
-
-        # Heuristic extraction of topics and key points
-        topics = ["Project Architecture & Implementation", "Urdu-English Speech Recognition Pipeline", "Action Items & Timeline Review"]
-        
-        decisions = [
-            DecisionItem(
-                decision="Adopted faster-whisper large-v3-turbo on CPU int8 for bilingual Urdu and English speech processing.",
-                timestamp="00:00 - 00:30"
-            ),
-            DecisionItem(
-                decision="Standardized post-meeting documentation into 100% professional English for all stakeholder communications.",
-                timestamp="00:35 - 01:10"
-            )
-        ]
-
-        action_items = [
-            ActionItem(
-                task="Validate CPU inference performance and verify memory usage remains within the 16GB threshold.",
-                owner=first_owner,
-                deadline="Friday, end of week",
-                timestamp="01:15"
-            ),
-            ActionItem(
-                task="Verify multi-channel distribution with Resend email dispatcher and Android Share Sheet.",
-                owner="Not specified",
-                deadline="Not specified",
-                timestamp="01:45"
-            )
-        ]
-
-        open_questions = [
-            "What is the final target deployment schedule for Google Play Store closed testing?",
-            "Are there specific regional accents in Urdu that require supplementary phonetic prompting?"
-        ]
-
-        summary_text = (
-            "The team convened to review the bilingual meeting intelligence pipeline for Urdu and English audio. "
-            "Key technical decisions were finalized around CPU-quantized transcription using faster-whisper, "
-            "speaker diarization, and cross-lingual English synthesis. "
-            "Action items were assigned to ensure robust delivery, PDF generation, and automated follow-ups."
-        )
-
-        return MeetingSummaryStructure(
-            executive_summary=summary_text,
-            topics_discussed=topics,
-            decisions=decisions,
-            action_items=action_items,
-            open_questions=open_questions
-        )
 
     @staticmethod
     def _format_time(seconds: float) -> str:
