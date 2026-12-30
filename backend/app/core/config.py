@@ -42,6 +42,12 @@ class Settings(BaseSettings):
     SMTP_PASSWORD: Optional[str] = None
     SMTP_USE_TLS: bool = True
 
+    # Auth: JWT bearer tokens
+    # IMPORTANT: override JWT_SECRET in .env for any public deployment.
+    JWT_SECRET: str = "change-me-in-production-please"
+    JWT_ALGORITHM: str = "HS256"
+    JWT_EXPIRE_MINUTES: int = 60 * 24 * 7  # 7 days
+
     # Storage & DB
     DATABASE_URL: str = "sqlite:///./meeting_intelligence.db"
     MAX_UPLOAD_BYTES: int = 100 * 1024 * 1024
