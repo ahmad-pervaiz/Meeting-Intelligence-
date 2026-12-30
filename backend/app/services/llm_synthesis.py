@@ -96,24 +96,30 @@ class LLMSynthesisService:
     def _synthesize_claude(cls, user_content: str) -> MeetingSummaryStructure:
         import anthropic
         client = anthropic.Anthropic(api_key=settings.CLAUDE_API_KEY)
-        # Assistant-prefill + JSON stop: Claude continues from "{" and stops once
-        # the matching closing "}" is emitted, so the payload is always a valid,
-        # schema-shaped JSON object with no prose and no markdown fences.
+        # Plain user message with strict JSON instructions. Strip markdown fences
+        # if the model wraps the JSON (Claude Sonnet 5.5 rejects assistant
+        # message prefill, so we parse free text instead).
         response = client.messages.create(
             model=settings.CLAUDE_MODEL,
             max_tokens=3000,
-            system=SYSTEM_PROMPT,
-            messages=[
-                {"role": "user", "content": user_content},
-                {"role": "assistant", "content": "{"},
-            ],
-            stop_sequences=["\n\nHuman:"],
+            system=SYSTEM_PROMPT + "\n\nReturn ONLY a raw JSON object, no markdown fences, no prose.",
+            messages=[{"role": "user", "content": user_content}],
         )
         text = "".join(
             block.text for block in response.content if getattr(block, "type", "") == "text"
         ).strip()
+        # Strip ```json ... ``` or ``` ... ``` wrappers if present.
+        if text.startswith("```"):
+            text = text.split("\n", 1)[1] if "\n" in text else text[3:]
+            if text.endswith("```"):
+                text = text[:-3]
+            text = text.strip()
+        # Isolate the outermost JSON object if there is any leading/trailing prose.
         if not text.startswith("{"):
-            text = "{" + text
+            start = text.find("{")
+            end = text.rfind("}")
+            if start >= 0 and end > start:
+                text = text[start : end + 1]
         data = json.loads(text)
         return MeetingSummaryStructure.model_validate(data)
 
