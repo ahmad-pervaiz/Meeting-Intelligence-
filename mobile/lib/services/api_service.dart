@@ -116,11 +116,20 @@ class ApiService {
     throw Exception('RAG Query failed: ${res.statusCode}');
   }
 
-  static Future<Map<String, dynamic>> distributeMoM(String meetingId, {String? customMessage}) async {
+  static Future<Map<String, dynamic>> distributeMoM(
+    String meetingId, {
+    String? customMessage,
+    String language = 'en',
+    List<String> additionalRecipients = const [],
+  }) async {
     final res = await http.post(
       Uri.parse('$baseUrl/api/meetings/$meetingId/distribute'),
       headers: {'Content-Type': 'application/json'},
-      body: jsonEncode({'custom_message': customMessage}),
+      body: jsonEncode({
+        'custom_message': customMessage,
+        'language': language,
+        'additional_recipients': additionalRecipients,
+      }),
     );
     if (res.statusCode == 200) {
       return jsonDecode(utf8.decode(res.bodyBytes));

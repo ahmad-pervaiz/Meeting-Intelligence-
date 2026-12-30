@@ -106,64 +106,117 @@ class _MeetingDetailScreenState extends State<MeetingDetailScreen> with SingleTi
 
   Future<void> _handleDistributeEmails() async {
     final customMsgController = TextEditingController();
-    final confirm = await showDialog<bool>(
+    final extraRecipientsController = TextEditingController();
+    String language = 'en';
+    final result = await showDialog<Map<String, dynamic>>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text('Send MoM to Participants'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'This will send tailored English emails with the official PDF attached:\n'
-              '• Attended: Assigned tasks & deadlines\n'
-              '• Absent: Catch-up briefing & decisions',
-              style: TextStyle(fontSize: 13, height: 1.4),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: customMsgController,
-              decoration: const InputDecoration(
-                labelText: 'Optional note from organizer',
-                border: OutlineInputBorder(),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialog) => AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          title: const Text('Send MoM to Recipients'),
+          content: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Attached MoM PDF is sent to every roster participant plus any extra addresses you add below.',
+                    style: TextStyle(fontSize: 12.5, height: 1.4, color: Colors.black54),
+                  ),
+                  const SizedBox(height: 14),
+                  const Text('Email language', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 6),
+                  SegmentedButton<String>(
+                    style: const ButtonStyle(visualDensity: VisualDensity.compact),
+                    segments: const [
+                      ButtonSegment(value: 'en', label: Text('English'), icon: Icon(Icons.abc, size: 16)),
+                      ButtonSegment(value: 'ur', label: Text('اردو'), icon: Icon(Icons.translate, size: 16)),
+                    ],
+                    selected: {language},
+                    onSelectionChanged: (sel) => setDialog(() => language = sel.first),
+                  ),
+                  const SizedBox(height: 14),
+                  TextField(
+                    controller: extraRecipientsController,
+                    keyboardType: TextInputType.emailAddress,
+                    decoration: const InputDecoration(
+                      labelText: 'Extra recipients (comma-separated)',
+                      helperText: 'e.g. teacher@pucit.edu.pk, cto@example.com',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: customMsgController,
+                    maxLines: 2,
+                    decoration: const InputDecoration(
+                      labelText: 'Optional note from organizer',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                ],
               ),
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.of(ctx).pop(null), child: const Text('Cancel')),
+            FilledButton(
+              onPressed: () {
+                final extras = extraRecipientsController.text
+                    .split(RegExp(r'[,\s;]+'))
+                    .map((e) => e.trim())
+                    .where((e) => e.isNotEmpty)
+                    .toList();
+                Navigator.of(ctx).pop({
+                  'custom': customMsgController.text.trim(),
+                  'language': language,
+                  'extras': extras,
+                });
+              },
+              child: const Text('Send'),
             ),
           ],
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Send Emails')),
-        ],
       ),
     );
 
-    if (confirm == true) {
-      if (!mounted) return;
-      setState(() => _isDistributing = true);
-      try {
-        final provider = context.read<MeetingProvider>();
-        final res = await provider.distributeMeeting(customMessage: customMsgController.text.trim());
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                'Email delivery: ${res["status"]}. '
-                '${res["attended_sent"]} attended, ${res["absent_sent"]} absent sent.',
-              ),
-              backgroundColor: res["status"] == "completed" ? Colors.green : Colors.orange,
-            ),
-          );
-        }
-      } catch (e) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Email distribution failed: $e'), backgroundColor: Colors.red),
-          );
-        }
-      } finally {
-        if (mounted) setState(() => _isDistributing = false);
+    if (result == null) return;
+    if (!mounted) return;
+    setState(() => _isDistributing = true);
+    try {
+      final provider = context.read<MeetingProvider>();
+      final res = await provider.distributeMeeting(
+        customMessage: result['custom'] as String,
+        language: result['language'] as String,
+        additionalRecipients: (result['extras'] as List).cast<String>(),
+      );
+      if (mounted) {
+        final status = res['status'] as String? ?? 'unknown';
+        final attended = res['attended_sent'] ?? 0;
+        final absent = res['absent_sent'] ?? 0;
+        final total = res['recipients_count'] ?? 0;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            duration: const Duration(seconds: 5),
+            content: Text('Email delivery: $status. Sent ${attended + absent}/$total ($attended attended, $absent absent).'),
+            backgroundColor: status == 'completed'
+                ? Colors.green
+                : (status == 'failed' || status == 'no_recipients')
+                    ? Colors.red
+                    : Colors.orange,
+          ),
+        );
       }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Email distribution failed: $e'), backgroundColor: Colors.red),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isDistributing = false);
     }
   }
 

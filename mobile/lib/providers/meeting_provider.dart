@@ -132,7 +132,11 @@ class MeetingProvider extends ChangeNotifier {
     return await ApiService.askQuestion(_selectedMeeting!.id, question, language: language);
   }
 
-  Future<Map<String, dynamic>> distributeMeeting({String? customMessage}) async {
+  Future<Map<String, dynamic>> distributeMeeting({
+    String? customMessage,
+    String language = 'en',
+    List<String> additionalRecipients = const [],
+  }) async {
     if (_selectedMeeting == null) {
       throw Exception("No meeting selected");
     }
@@ -140,7 +144,12 @@ class MeetingProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final res = await ApiService.distributeMoM(_selectedMeeting!.id, customMessage: customMessage);
+      final res = await ApiService.distributeMoM(
+        _selectedMeeting!.id,
+        customMessage: customMessage,
+        language: language,
+        additionalRecipients: additionalRecipients,
+      );
       await refreshSelectedMeetingSilently();
       await loadMeetings();
       return res;
