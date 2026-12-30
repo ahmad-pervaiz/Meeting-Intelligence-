@@ -5,21 +5,86 @@
 [![Python 3.11](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)](backend/requirements.txt)
 [![Flutter](https://img.shields.io/badge/Flutter-stable-02569B?logo=flutter&logoColor=white)](mobile/pubspec.yaml)
 
-An end-to-end, **100% free-tier full-stack system** that records and analyzes live or pre-recorded meetings conducted in **Urdu, English, or mixed Urdu–English code-switching**, and automatically generates executive-ready, **100% Professional English Minutes of Meeting (MoM) PDFs**, interactive RAG question-answering, and tailored multi-channel follow-ups (Email & Android Share Sheet).
+An end-to-end, **100% free-tier full-stack system** that records and analyzes live or pre-recorded meetings conducted in **Urdu, English, or mixed Urdu–English code-switching**, and automatically generates executive-ready, **Professional English Minutes of Meeting (MoM) PDFs**, interactive bilingual RAG question-answering, and tailored multi-channel follow-ups (Gmail SMTP email with Urdu/English HTML templates and Android Share Sheet).
 
 Built for deployment on the **Google Play Store** (mobile client) and **Hugging Face Spaces / Render** (cloud AI backend).
 
+---
+
+## ✨ Feature Highlights (v0.5.0)
+
+### 🎙️ Capture and understand bilingual meetings
+- **Live Android audio recorder** with Google Play-compliant microphone consent prompt and pause/resume support.
+- **Pre-recorded import** of `.wav`, `.mp3`, `.m4a`, `.aac`, `.ogg`, `.flac`, `.mp4` files.
+- **Participant roster** at upload time with Attended/Absent status per person.
+- **faster-whisper `large-v3-turbo`** CPU int8 transcription — handles Urdu, English and code-switched speech from the same recording.
+- **Speaker diarization** via `pyannote.audio 3.1` when `HF_TOKEN` is present, with an **automatic energy/VAD fallback** so the app still works offline.
+
+### 🧠 LLM-powered analysis
+- **Anthropic Claude Sonnet 5.5** is the primary synthesis and Q&A provider, producing professional English Minutes of Meeting with executive summary, topics, timestamped decisions, action items (task/owner/deadline) and open questions.
+- Response is **pinned to a Pydantic `MeetingSummaryStructure` schema** via Claude's assistant-prefill JSON trick — no markdown fences, no invented fields.
+- **Automatic provider fallback chain**: Claude → Groq (`openai/gpt-oss-120b`) → Google Gemini (`gemini-flash-latest`). Missing all three fails the job loudly rather than inventing minutes.
+
+### 💬 Grounded bilingual Q&A (RAG)
+- **ChromaDB** vector store with the multilingual `paraphrase-multilingual-MiniLM-L12-v2` embedding model.
+- **Language toggle in the app** — ask a question and pick **English** or **اردو** for the answer. Urdu answers render RTL in the chat bubble.
+- Every reply cites the exact transcript span with speaker label and timestamp.
+
+### 📄 Executive PDF generation
+- **WeasyPrint** HTML/CSS to PDF compiler with corporate styling, participant attendance table, English summary, timestamped decisions and action-item tracking.
+- Automatically regenerated on speaker re-mapping and on every pipeline re-run.
+
+### 📧 Email dispatch
+- **Gmail SMTP** (primary when `SMTP_USERNAME` + `SMTP_PASSWORD` are set) with **Resend API** as an alternate provider.
+- **Bilingual HTML templates** — organiser picks English or Urdu per send; Urdu templates use `dir="rtl"` with the Noto Nastaliq Urdu font stack.
+- **Tailored body per recipient**: Attendees get their own action items, Absentees get a catch-up briefing focused on decisions.
+- **Ad-hoc extra recipients** — the mobile dispatch dialog accepts a comma-separated list of extra addresses (e.g. teacher, management) that get CC'd alongside the stored roster.
+- **Honest delivery status** returned to the UI as `completed` / `partial` / `failed` / `no_recipients` with per-recipient detail.
+
+### 🔐 Authentication
+- `POST /api/auth/register` and `POST /api/auth/login` return a signed JWT bearer token (HS256, 7-day expiry).
+- **Passwords hashed with bcrypt** via `passlib`.
+- Mobile client persists the token in `shared_preferences`, so a signed-in user skips the login screen on cold start.
+- Sign-in / Create-account tabbed screen in Flutter with validated email, 8-character minimum password, and a confirm-password field.
+- **Server URL picker on the auth screen itself** with a green/orange connection pill so a phone on a fresh install can be pointed at the laptop's LAN IP before trying to register.
+
+### 📱 Mobile UX details
+- 4-tab executive view per meeting: **Summary / Transcript / RAG Q&A / PDF & Share**.
+- Native Android Share Sheet (WhatsApp, Gmail, Teams) and in-device PDF preview via `open_filex`.
+- Account menu on the dashboard app bar: shows current user, lets them sign out.
+- Persistent backend base-URL config across restarts.
+
+### ⚙️ Production hygiene
+- Chunked file upload with `MAX_UPLOAD_BYTES` cap (default 100 MiB), extension allow-list, path-traversal-safe filenames.
+- Participant roster validated with Pydantic at the API boundary.
+- Background pipeline rolls the DB back on any step failure and surfaces `status=failed` instead of a half-written meeting.
+- GitHub Actions workflow builds and publishes a signed-with-debug APK on every `v*` tag.
+
+---
+
 ## Current readiness
 
-This is a development prototype with implemented Flutter and FastAPI workflows, not a verified production deployment.
+This remains a development prototype. Everything above has been exercised end-to-end at least once (phone → backend → Claude → PDF → Gmail → verified inbox), but the following still need production work before public deployment:
 
-- English summary generation requires a working Groq or Gemini key. Missing or failed providers mark the processing job as failed; no placeholder meeting conclusions are generated.
-- Email delivery reports `completed`, `partial`, `failed`, or `no_recipients`. Only successful provider submissions count as sent; these do not confirm inbox receipt.
-- Uploads validate participant records and audio extensions, reject empty files, and enforce `MAX_UPLOAD_BYTES` (100 MiB by default).
-- Architecture graph files describe the earlier implementation snapshot; consult source files for these latest fixes.
-- Real Urdu/English speech accuracy, speaker identification, live cloud integrations, and physical Android recording/sharing still need end-to-end validation. The energy/VAD fallback is a heuristic, not verified speaker identification.
-- Public deployment still needs authentication and per-user access control, durable background jobs, and operational hardening. Current API routes expose the shared meeting collection without authentication.
-- Android release builds currently use debug signing. Configure a private release keystore before store submission; no Play Store publication is claimed.
+- **Meeting endpoints are deliberately unauthenticated.** The auth scaffolding is in place; adding `Depends(get_current_user)` to the meeting routes is a next-step hardening task, not something a classroom demo needs.
+- **First meeting after a fresh backend install downloads ~1.5 GB** of `faster-whisper-large-v3-turbo` weights from Hugging Face. Subsequent meetings run in ~1–2 minutes on CPU.
+- **Email delivery statuses mean "the provider accepted the message"**, not "the recipient's inbox received it".
+- **Urdu diarization** uses the energy/VAD fallback by default. The pyannote path works but requires accepting the model license on Hugging Face and providing `HF_TOKEN`.
+- **Android release builds currently use the debug keystore.** Configure a private upload keystore before Play Store submission; no Play publication is claimed.
+- **JWT secret defaults to a placeholder string** in `.env.example`. Any public deployment must override `JWT_SECRET` to a long random string.
+
+---
+
+## 📥 Downloadable APKs
+
+| Version | Highlight | Download |
+| :-- | :-- | :-- |
+| **v0.5.0** | Gmail SMTP email + bilingual templates + extra recipients | [APK](https://github.com/ahmad-pervaiz/Meeting-Intelligence-/releases/download/v0.5.0/meeting-intelligence-v0.5.0.apk) |
+| v0.4.1 | Auth UX fixes (server URL picker, confirm password, request timeouts) | [APK](https://github.com/ahmad-pervaiz/Meeting-Intelligence-/releases/download/v0.4.1/meeting-intelligence-v0.4.1.apk) |
+| v0.4.0 | User registration + login + persistent session | [APK](https://github.com/ahmad-pervaiz/Meeting-Intelligence-/releases/download/v0.4.0/meeting-intelligence-v0.4.0.apk) |
+| v0.3.0 | Claude as primary LLM (backend-only release) | [APK](https://github.com/ahmad-pervaiz/Meeting-Intelligence-/releases/download/v0.3.0/meeting-intelligence-v0.3.0.apk) |
+| v0.2.0 | Urdu/English answer toggle on the RAG Q&A tab | [APK](https://github.com/ahmad-pervaiz/Meeting-Intelligence-/releases/download/v0.2.0/meeting-intelligence-v0.2.0.apk) |
+| v0.1.0 | First demo build | [APK](https://github.com/ahmad-pervaiz/Meeting-Intelligence-/releases/download/v0.1.0/meeting-intelligence-v0.1.0.apk) |
 
 ---
 
@@ -28,23 +93,26 @@ This is a development prototype with implemented Flutter and FastAPI workflows, 
 ```mermaid
 flowchart TD
     subgraph Client["📱 Mobile Client (Flutter Android / Google Play)"]
+        AUTH_UI["🔐 Sign-in / Register<br/>(JWT bearer, persistent)"]
         REC["🎙️ Live Audio Recorder<br/>(Google Play Consent Prompt)"]
-        IMPORT["📁 File Importer<br/>(.wav, .mp3, .m4a)"]
+        IMPORT["📁 File Importer<br/>(.wav, .mp3, .m4a, .aac, .ogg, .flac, .mp4)"]
         ROSTER["👥 Participant Roster<br/>(Attended vs. Absent)"]
-        UI["📊 Executive Tabs<br/>Summary | Transcript | RAG | PDF"]
-        SHARE["📤 Native Android Share Sheet<br/>(WhatsApp, Gmail, Teams)"]
+        UI["📊 Executive Tabs<br/>Summary | Transcript | RAG (EN/اردو) | PDF"]
+        SHARE["📤 Share Dialog<br/>(Gmail SMTP email + Android Share Sheet)"]
     end
 
     subgraph Backend["⚡ Cloud AI Backend (FastAPI + Python 3.11)"]
+        AUTH["🔐 /api/auth/register & /login<br/>bcrypt + JWT (HS256, 7d)"]
         FFMPEG["🔊 Audio Normalization<br/>FFmpeg (16kHz Mono WAV)"]
         ASR["🗣️ Speech-to-Text<br/>faster-whisper (large-v3-turbo CPU int8)"]
         DIAR["👥 Speaker Diarization<br/>pyannote 3.1 / Energy-VAD Fallback"]
         RAG_STORE["🧠 Vector Store & RAG<br/>ChromaDB + paraphrase-multilingual-MiniLM"]
-        LLM["🤖 Cross-Lingual English Synthesis<br/>Groq (llama-3.3-70b) / Gemini (2.5-flash)"]
+        LLM["🤖 Bilingual Synthesis & Q&A<br/>Claude Sonnet 5.5 → Groq → Gemini"]
         PDF["📄 Executive English MoM PDF<br/>WeasyPrint (HTML/Jinja2 Template)"]
-        EMAIL["✉️ Email Dispatcher<br/>Resend API / Gmail SMTP Fallback"]
+        EMAIL["✉️ Email Dispatcher<br/>Gmail SMTP / Resend<br/>(EN + اردو RTL templates)"]
     end
 
+    AUTH_UI <--> AUTH
     REC --> FFMPEG
     IMPORT --> FFMPEG
     ROSTER --> Backend
@@ -82,9 +150,11 @@ Current maintained scope: **16 backend source files**, **16 mobile source files*
 | **Speech-to-Text** | **`faster-whisper` (`large-v3-turbo`)** | CPU quantized (`compute_type="int8"`, `cpu_threads=4`), keeping RAM usage under **1.6GB** on 16GB RAM machines. Caches automatically in `~/.cache/huggingface`. |
 | **Speaker Diarization** | **`pyannote.audio` & VAD Fallback** | Millisecond speaker alignment with an automatic acoustic energy/VAD clustering fallback if `HF_TOKEN` is unset during local testing. |
 | **Multilingual Vector Store** | **ChromaDB + SentenceTransformers** | Lightweight CPU-friendly `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` cross-lingual semantic search. |
-| **Cross-Lingual LLM** | **Anthropic Claude (primary) with Groq & Google Gemini fallback** | Translates Urdu/English transcripts into **100% professional English** with strict Pydantic JSON schema validation. Claude uses tool-use to pin the response to the schema; Groq and Gemini catch the request if Claude is rate-limited or unavailable. |
+| **Cross-Lingual LLM** | **Anthropic Claude (primary) with Groq & Google Gemini fallback** | Translates Urdu/English transcripts into **professional English** with strict Pydantic JSON schema validation. Claude uses assistant-prefill to pin the response to the schema; Groq (`openai/gpt-oss-120b`) and Gemini (`gemini-flash-latest`) catch the request if Claude is rate-limited or unavailable. |
+| **Bilingual RAG Q&A** | **Claude + ChromaDB + MiniLM-L12-v2** | The language toggle in the app routes the question through the same provider chain with an Urdu or English prompt template, then renders RTL in the chat bubble when appropriate. |
+| **Authentication** | **PyJWT (HS256) + passlib bcrypt + `shared_preferences`** | `/api/auth/register` and `/api/auth/login` return a 7-day bearer token. Mobile client persists the token so the user skips the login screen on cold start. |
 | **PDF Rendering** | **WeasyPrint** | Open-source HTML/CSS to executive PDF compiler with corporate tables, badges, and headers/footers. |
-| **Email Dispatch** | **Resend API / Gmail SMTP** | Free 3,000 emails/mo via Resend with automatic `smtplib` fallback. Tailored templates for **Attendees** vs. **Absentees**. |
+| **Email Dispatch** | **Gmail SMTP (primary) / Resend API** | Bilingual Urdu + English HTML templates, per-recipient tailoring (Attended vs Absent), optional ad-hoc extra recipients beyond the roster, honest `completed` / `partial` / `failed` status reporting. |
 
 ---
 
@@ -95,22 +165,24 @@ Current maintained scope: **16 backend source files**, **16 mobile source files*
 │   ├── app/
 │   │   ├── core/
 │   │   │   ├── config.py             # Pydantic Settings & environment loader
-│   │   │   └── database.py           # SQLite / PostgreSQL engine & session
+│   │   │   ├── database.py           # SQLite / PostgreSQL engine & session
+│   │   │   └── security.py           # bcrypt password hashing + JWT encode/decode
 │   │   ├── models/
-│   │   │   ├── database.py           # SQLAlchemy Meeting, Participant, Transcript models
+│   │   │   ├── database.py           # SQLAlchemy User, Meeting, Participant, Transcript models
 │   │   │   └── schemas.py            # Pydantic request/response schemas & summary validation
 │   │   ├── routes/
 │   │   │   ├── health.py             # Health check endpoint
+│   │   │   ├── auth.py               # /api/auth/register & /api/auth/login
 │   │   │   └── meetings.py           # Upload, status, speakers remap, RAG ask, PDF, distribute
 │   │   ├── services/
 │   │   │   ├── audio_processor.py    # FFmpeg 16kHz mono audio normalization
 │   │   │   ├── transcription.py      # faster-whisper CPU int8 transcription
 │   │   │   ├── diarization.py        # pyannote / Energy VAD speaker turn segmenter
 │   │   │   ├── vector_store.py       # Multilingual ChromaDB indexing
-│   │   │   ├── llm_synthesis.py      # Groq / Gemini cross-lingual English synthesizer
-│   │   │   ├── rag_qa.py             # Grounded Q&A with timestamp citations
+│   │   │   ├── llm_synthesis.py      # Claude / Groq / Gemini cross-lingual English synthesizer
+│   │   │   ├── rag_qa.py             # Bilingual (EN/UR) grounded Q&A with timestamp citations
 │   │   │   ├── pdf_generator.py      # WeasyPrint executive PDF generator
-│   │   │   └── email_dispatcher.py   # Resend & SMTP tailored email dispatcher
+│   │   │   └── email_dispatcher.py   # Gmail SMTP + Resend bilingual email dispatcher
 │   │   ├── templates/
 │   │   │   └── mom_template.html     # Executive HTML/CSS template for WeasyPrint
 │   │   └── main.py                   # FastAPI application initialization & CORS
@@ -124,21 +196,25 @@ Current maintained scope: **16 backend source files**, **16 mobile source files*
 │   │   └── app/src/main/AndroidManifest.xml # Permissions (Microphone, Storage, Network)
 │   ├── lib/
 │   │   ├── models/
-│   │   │   └── meeting.dart          # Meeting, Participant, ActionItem, Transcript models
+│   │   │   ├── meeting.dart          # Meeting, Participant, ActionItem, Transcript models
+│   │   │   └── auth_user.dart        # AuthUser + AuthSession models
 │   │   ├── services/
-│   │   │   ├── api_service.dart      # HTTP API client
+│   │   │   ├── api_service.dart      # HTTP API client + base URL persistence + auth token
+│   │   │   ├── auth_service.dart     # /register & /login + persistent JWT storage
 │   │   │   └── audio_recorder_service.dart # Live recording service with pause/resume
 │   │   ├── providers/
+│   │   │   ├── auth_provider.dart    # Auth state + bootstrap + sign out
 │   │   │   └── meeting_provider.dart # State management & background polling
 │   │   ├── widgets/
 │   │   │   ├── consent_dialog.dart   # Google Play mandatory microphone consent modal
 │   │   │   ├── speaker_remap_dialog.dart # Human-in-the-Loop voice remapping dialog
 │   │   │   └── roster_dialog.dart    # Add participant dialog (Attended/Absent)
 │   │   ├── screens/
-│   │   │   ├── dashboard_screen.dart # Meeting list, server status, quick action FABs
+│   │   │   ├── auth_screen.dart      # Tabbed sign-in / register with server-URL picker
+│   │   │   ├── dashboard_screen.dart # Meeting list, server pill, account menu, FABs
 │   │   │   ├── record_meeting_screen.dart # Live audio recorder & participant roster
 │   │   │   └── meeting_detail_screen.dart # 4-tab executive view (Summary, Transcript, Q&A, PDF)
-│   │   └── main.dart                 # App theme, routing, and provider injection
+│   │   └── main.dart                 # AuthGate + theme + provider injection
 │   ├── test/
 │   │   └── widget_test.dart          # Flutter model and widget test suite
 │   └── pubspec.yaml                  # Mobile dependencies
@@ -180,7 +256,10 @@ pip install -r requirements.txt
 
 # Configure environment variables
 cp .env.example .env
-# Edit .env with your free API keys (Groq/Gemini/Resend) if desired
+# Edit .env with at least one of CLAUDE_API_KEY (recommended), GROQ_API_KEY or
+# GEMINI_API_KEY, plus Gmail SMTP credentials (SMTP_USERNAME + SMTP_PASSWORD
+# app password) if you want email dispatch to work. Override JWT_SECRET to a
+# long random string for any public deployment.
 ```
 
 ### 3. Run Backend Verification Tests
@@ -227,13 +306,15 @@ flutter run
 Hugging Face Spaces offers a **permanent free 16GB RAM CPU container** with Docker support:
 
 1. Create a new Space on [Hugging Face](https://huggingface.co/spaces) and choose **Docker** as the SDK.
-2. In Space **Settings → Secrets**, add:
-   - `GROQ_API_KEY` (Free Groq API key)
-   - `GEMINI_API_KEY` (Free Google AI Studio key)
-   - `RESEND_API_KEY` (Free Resend API key)
-   - `HF_TOKEN` (Hugging Face Read Token for pyannote)
+2. In Space **Settings → Secrets**, add at least one LLM key plus the JWT secret and any providers you want wired up:
+   - `CLAUDE_API_KEY` (recommended primary — Anthropic Claude)
+   - `GROQ_API_KEY` (free-tier fallback)
+   - `GEMINI_API_KEY` (free-tier fallback)
+   - `JWT_SECRET` (long random string — don't ship the placeholder)
+   - `SMTP_USERNAME` + `SMTP_PASSWORD` (Gmail app password) **or** `RESEND_API_KEY` for email dispatch
+   - `HF_TOKEN` (Hugging Face Read Token for pyannote diarization)
 3. Push the repository to your Hugging Face Space git remote.
-4. Your API will be live at `https://<your-username>-<space-name>.hf.space`. Update the mobile app's server URL to this address.
+4. Your API will be live at `https://<your-username>-<space-name>.hf.space`. On the Flutter auth screen, tap the server-status pill and enter this URL.
 
 ---
 
@@ -275,7 +356,13 @@ Upload this `.aab` directly to Google Play Console under **Closed Testing**.
 
 ## 📄 License & Credits
 Licensed under the [MIT License](LICENSE). Contributions are welcome—see [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), and the [Code of Conduct](CODE_OF_CONDUCT.md).
-- Speech-to-Text: `faster-whisper` (OpenAI Whisper + CTranslate2)
-- Diarization: `pyannote/speaker-diarization-3.1`
-- PDF Engine: `WeasyPrint`
-- Embeddings: `sentence-transformers`
+
+- **Speech-to-Text**: `faster-whisper` (OpenAI Whisper + CTranslate2)
+- **Speaker Diarization**: `pyannote/speaker-diarization-3.1`
+- **Embeddings**: `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2`
+- **Vector Store**: `ChromaDB`
+- **LLM**: Anthropic Claude (primary), Groq OpenAI gpt-oss, Google Gemini (fallbacks)
+- **PDF Engine**: `WeasyPrint`
+- **Auth**: `passlib[bcrypt]`, `PyJWT`
+- **Email**: Gmail SMTP, Resend
+- **Mobile**: Flutter, Dart, `provider`, `shared_preferences`, `share_plus`, `file_picker`, `record`
