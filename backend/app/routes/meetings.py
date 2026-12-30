@@ -313,7 +313,9 @@ def distribute_mom(meeting_id: str, req: DistributeRequest, db: Session = Depend
         summary=meeting.summary_json or {},
         participants=participants_data,
         pdf_path=meeting.pdf_path,
-        custom_message=req.custom_message
+        custom_message=req.custom_message,
+        language=req.language,
+        additional_recipients=[str(e) for e in req.additional_recipients],
     )
 
     if result["status"] == "completed":

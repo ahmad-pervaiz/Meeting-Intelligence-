@@ -134,11 +134,15 @@ class EmailDispatcherService:
         summary: Dict[str, Any],
         participants: List[Dict[str, Any]],
         pdf_path: str,
-        custom_message: str = None
+        custom_message: str = None,
+        language: Literal["en", "ur"] = "en",
+        additional_recipients: List[str] = None,
     ) -> Dict[str, Any]:
         """
-        Distributes tailored English emails with attached PDF to all participants.
-        Uses Resend API if configured, otherwise falls back to Gmail SMTP reports failure when no delivery provider succeeds.
+        Distributes tailored emails with attached PDF to all participants plus any
+        ad-hoc addresses passed via additional_recipients. Picks Urdu or English
+        templates based on `language`. Uses Resend if configured, otherwise Gmail
+        SMTP, otherwise reports failure for that recipient.
         """
         results = []
         attended_count = 0
@@ -153,7 +157,20 @@ class EmailDispatcherService:
         else:
             logger.warning(f"PDF file not found at {pdf_path}. Email will be dispatched without attachment.")
 
-        for p in participants:
+        # Merge the stored roster with any ad-hoc recipients the caller supplied.
+        # Ad-hoc addresses are treated as 'Attended' so they receive the full
+        # minutes rather than the lighter catch-up template. Duplicates against
+        # the roster are de-duplicated case-insensitively.
+        existing_emails = {(p.get("email") or "").strip().lower() for p in participants if p.get("email")}
+        full_roster = list(participants)
+        for raw_email in (additional_recipients or []):
+            normalised = (raw_email or "").strip()
+            if not normalised or normalised.lower() in existing_emails:
+                continue
+            existing_emails.add(normalised.lower())
+            full_roster.append({"name": normalised.split("@")[0], "email": normalised, "status": "Attended"})
+
+        for p in full_roster:
             name = p.get("name", "Colleague")
             email = p.get("email")
             status = p.get("status", "Attended")
@@ -162,11 +179,11 @@ class EmailDispatcherService:
                 continue
 
             if status == "Attended":
-                subject = f"Meeting Minutes & Action Items: {meeting_title}"
-                html_body = cls._build_attended_email(name, meeting_title, summary, custom_message)
+                subject = _ATTENDED_SUBJECTS[language].format(title=meeting_title)
+                html_body = cls._build_attended_email(name, meeting_title, summary, custom_message, language)
             else:
-                subject = f"Catch-Up Briefing: {meeting_title}"
-                html_body = cls._build_absent_email(name, meeting_title, summary, custom_message)
+                subject = _ABSENT_SUBJECTS[language].format(title=meeting_title)
+                html_body = cls._build_absent_email(name, meeting_title, summary, custom_message, language)
 
             send_status = cls._send_email(
                 to_email=email,

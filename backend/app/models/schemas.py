@@ -118,6 +118,11 @@ class AskQuestionResponse(BaseModel):
 
 class DistributeRequest(BaseModel):
     custom_message: Optional[str] = None
+    language: Literal["en", "ur"] = Field(default="en", description="Email body language: 'en' or 'ur'")
+    additional_recipients: List[EmailStr] = Field(
+        default_factory=list,
+        description="Extra ad-hoc email addresses to CC on the minutes, beyond the stored participants.",
+    )
 
 class DistributeResponse(BaseModel):
     status: str
