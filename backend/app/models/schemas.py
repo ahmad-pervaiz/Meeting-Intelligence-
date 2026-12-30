@@ -76,6 +76,7 @@ class SpeakerMappingRequest(BaseModel):
 
 class AskQuestionRequest(BaseModel):
     question: str = Field(..., json_schema_extra={"example": "What was decided regarding the deployment deadline?"})
+    language: Literal["en", "ur"] = Field(default="en", description="Answer language: 'en' for English, 'ur' for Urdu")
 
 class Citation(BaseModel):
     speaker: str

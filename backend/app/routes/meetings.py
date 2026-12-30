@@ -288,7 +288,7 @@ def ask_question(meeting_id: str, req: AskQuestionRequest, db: Session = Depends
     if not meeting:
         raise HTTPException(status_code=404, detail="Meeting not found")
 
-    return RAGQAService.answer_question(meeting_id, req.question)
+    return RAGQAService.answer_question(meeting_id, req.question, req.language)
 
 
 @router.post("/{meeting_id}/distribute", response_model=DistributeResponse)
