@@ -24,11 +24,13 @@ class Settings(BaseSettings):
     # HF Token (Optional)
     HF_TOKEN: Optional[str] = None
 
-    # Cloud LLM Free Tiers
+    # Cloud LLM Providers (Claude first, then free-tier fallbacks)
+    CLAUDE_API_KEY: Optional[str] = None
     GROQ_API_KEY: Optional[str] = None
     GEMINI_API_KEY: Optional[str] = None
-    LLM_PROVIDER: str = "groq"
-    GROQ_MODEL: str = "llama-3.3-70b-versatile"
+    LLM_PROVIDER: str = "claude"
+    CLAUDE_MODEL: str = "claude-sonnet-5-5"
+    GROQ_MODEL: str = "openai/gpt-oss-120b"
     GEMINI_MODEL: str = "gemini-2.5-flash"
 
     # Email
