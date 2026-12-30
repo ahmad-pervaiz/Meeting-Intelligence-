@@ -70,7 +70,25 @@ class RAGQAService:
 
         prompt_template = RAG_PROMPT_TEMPLATES.get(language, RAG_PROMPT_TEMPLATES["en"])
 
-        # Attempt Groq LLM
+        # 1. Attempt Claude (primary, strongest at bilingual answers)
+        if settings.CLAUDE_API_KEY and settings.CLAUDE_API_KEY.strip():
+            try:
+                import anthropic
+                client = anthropic.Anthropic(api_key=settings.CLAUDE_API_KEY)
+                prompt = prompt_template.format(context=context_blocks, question=question)
+                resp = client.messages.create(
+                    model=settings.CLAUDE_MODEL,
+                    max_tokens=800,
+                    messages=[{"role": "user", "content": prompt}],
+                )
+                answer = "".join(
+                    block.text for block in resp.content if getattr(block, "type", "") == "text"
+                ).strip()
+                return AskQuestionResponse(answer=answer, citations=citations)
+            except Exception as e:
+                logger.error(f"Claude RAG answer failed: {e}")
+
+        # 2. Attempt Groq LLM
         if settings.GROQ_API_KEY and settings.GROQ_API_KEY.strip():
             try:
                 from groq import Groq
@@ -87,7 +105,7 @@ class RAGQAService:
             except Exception as e:
                 logger.error(f"Groq RAG answer failed: {e}")
 
-        # Attempt Gemini LLM
+        # 3. Attempt Gemini LLM
         if settings.GEMINI_API_KEY and settings.GEMINI_API_KEY.strip():
             try:
                 import google.generativeai as genai
