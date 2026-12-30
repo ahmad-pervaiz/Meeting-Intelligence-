@@ -2,6 +2,33 @@ from pydantic import BaseModel, EmailStr, Field, ConfigDict
 from typing import List, Optional, Dict, Any, Literal
 from datetime import datetime
 
+
+# --- Auth ---
+class UserRegister(BaseModel):
+    name: str = Field(..., min_length=1, max_length=255, json_schema_extra={"example": "Ali Khan"})
+    email: EmailStr = Field(..., json_schema_extra={"example": "ali@example.com"})
+    password: str = Field(..., min_length=8, max_length=128, json_schema_extra={"example": "super-secret-pw"})
+
+
+class UserLogin(BaseModel):
+    email: EmailStr = Field(..., json_schema_extra={"example": "ali@example.com"})
+    password: str = Field(..., min_length=1, max_length=128)
+
+
+class UserPublic(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: str
+    name: str
+    email: EmailStr
+    created_at: datetime
+
+
+class TokenResponse(BaseModel):
+    access_token: str
+    token_type: Literal["bearer"] = "bearer"
+    user: UserPublic
+
+
 # --- Participants ---
 class ParticipantBase(BaseModel):
     name: str = Field(..., min_length=1, json_schema_extra={"example": "Ali Khan"})
